@@ -5,20 +5,65 @@
 @layer base {
   html {
     height: 100%;
+    -webkit-text-size-adjust: 100%;
   }
-  
+
   body {
     min-height: 100vh;
     margin: 0;
     background-color: #f8fafc;
+    /* Grades line up in columns: every digit takes the same width. */
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
   }
-  
+
   #root {
     min-height: 100vh;
+  }
+
+  ::selection {
+    background-color: theme('colors.indigo.200');
+    color: theme('colors.indigo.950');
+  }
+
+  /* Placeholders default to gray-400 (2.5:1 on white); gray-500 reaches 4.6:1. */
+  input::placeholder,
+  textarea::placeholder {
+    color: theme('colors.gray.500');
+    opacity: 1;
+  }
+
+  /* One visible keyboard focus style for every control that does not draw its own ring. */
+  :focus-visible {
+    outline: 2px solid theme('colors.indigo.500');
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline-offset: 0;
+  }
+
+  a {
+    text-underline-offset: 3px;
   }
 
   input[type='password']::-ms-reveal,
   input[type='password']::-ms-clear {
     display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .celebration-spark {
+      display: none;
+    }
+
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

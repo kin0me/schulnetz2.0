@@ -111,10 +111,10 @@ export default function AccountSettings({ user: propUser }) {
   };
 
   return (
-    <div className="w-full mt-6 space-y-6">
+    <div className="w-full space-y-4">
 
       {/* Anzeigename ändern */}
-      <div className="bg-white rounded-xl shadow-lg p-6">
+      <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
           <div className="flex items-center gap-3 mb-4">
           <div className="p-2 bg-indigo-100 rounded-lg">
             <UserCircle className="h-5 w-5 text-indigo-600" />
@@ -127,10 +127,11 @@ export default function AccountSettings({ user: propUser }) {
 
         <form onSubmit={handleUpdateDisplayName} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="acct-name" className="block text-sm font-medium text-gray-700 mb-2">
               Neuer Anzeigename
             </label>
             <input
+              id="acct-name"
               type="text"
               placeholder="Dein Name"
               value={newDisplayName}
@@ -140,14 +141,14 @@ export default function AccountSettings({ user: propUser }) {
           </div>
 
           {displayNameError && (
-            <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg p-3">
+            <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg p-3" role="alert">
               <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0" />
               <p className="text-sm text-red-700">{displayNameError}</p>
             </div>
           )}
 
           {displayNameSuccess && (
-            <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg p-3">
+            <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg p-3" role="status">
               <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
               <p className="text-sm text-green-700">Anzeigename aktualisiert!</p>
             </div>
@@ -171,7 +172,7 @@ export default function AccountSettings({ user: propUser }) {
       </div>
 
       {/* E-Mail-Adresse ändern */}
-      <div className="bg-white rounded-xl shadow-lg p-6">
+      <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2 bg-indigo-100 rounded-lg">
             <Mail className="h-5 w-5 text-indigo-600" />
@@ -184,10 +185,11 @@ export default function AccountSettings({ user: propUser }) {
 
         <form onSubmit={handleUpdateEmail} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="acct-email" className="block text-sm font-medium text-gray-700 mb-2">
               Neue E-Mail-Adresse
             </label>
             <input
+              id="acct-email"
               type="email"
               placeholder="neu@beispiel.ch"
               value={newEmail}
@@ -197,14 +199,14 @@ export default function AccountSettings({ user: propUser }) {
           </div>
 
           {emailError && (
-            <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg p-3">
+            <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg p-3" role="alert">
               <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0" />
               <p className="text-sm text-red-700">{emailError}</p>
             </div>
           )}
 
           {emailSuccess && (
-            <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg p-3">
+            <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg p-3" role="status">
               <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
               <div className="text-sm text-green-700">
                 <p className="font-semibold">Bestätigungs-E-Mail gesendet!</p>
@@ -231,7 +233,7 @@ export default function AccountSettings({ user: propUser }) {
       </div>
 
       {/* Passwort ändern */}
-      <div className="bg-white rounded-xl shadow-lg p-6">
+      <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2 bg-indigo-100 rounded-lg">
             <Lock className="h-5 w-5 text-indigo-600" />
@@ -244,11 +246,13 @@ export default function AccountSettings({ user: propUser }) {
 
         <form onSubmit={handleUpdatePassword} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="acct-current-pw" className="block text-sm font-medium text-gray-700 mb-2">
               Aktuelles Passwort
             </label>
             <input
+              id="acct-current-pw"
               type="password"
+              autoComplete="current-password"
               placeholder="••••••••"
               value={currentPassword}
               onChange={e => setCurrentPassword(e.target.value)}
@@ -258,11 +262,12 @@ export default function AccountSettings({ user: propUser }) {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="acct-new-pw" className="block text-sm font-medium text-gray-700 mb-2">
               Neues Passwort
             </label>
             <div className="relative">
               <input
+              id="acct-new-pw"
                 type={showNewPassword ? 'text' : 'password'}
                 placeholder="••••••••"
                 value={newPassword}
@@ -273,7 +278,7 @@ export default function AccountSettings({ user: propUser }) {
               <button
                 type="button"
                 onClick={() => setShowNewPassword(s => !s)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500"
+                className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500 hover:text-gray-700 rounded-r-lg"
                 aria-label={showNewPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
               >
                 {showNewPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -282,11 +287,12 @@ export default function AccountSettings({ user: propUser }) {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="acct-confirm-pw" className="block text-sm font-medium text-gray-700 mb-2">
               Passwort bestätigen
             </label>
             <div className="relative">
               <input
+              id="acct-confirm-pw"
                 type={showConfirmPassword ? 'text' : 'password'}
                 placeholder="••••••••"
                 value={confirmPassword}
@@ -297,7 +303,7 @@ export default function AccountSettings({ user: propUser }) {
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(s => !s)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500"
+                className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500 hover:text-gray-700 rounded-r-lg"
                 aria-label={showConfirmPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
               >
                 {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -306,14 +312,14 @@ export default function AccountSettings({ user: propUser }) {
           </div>
 
           {passwordError && (
-            <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg p-3">
+            <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg p-3" role="alert">
               <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0" />
               <p className="text-sm text-red-700">{passwordError}</p>
             </div>
           )}
 
           {passwordSuccess && (
-            <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg p-3">
+            <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg p-3" role="status">
               <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
               <p className="text-sm text-green-700">Passwort erfolgreich aktualisiert!</p>
             </div>

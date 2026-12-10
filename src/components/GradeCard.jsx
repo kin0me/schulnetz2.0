@@ -2,16 +2,18 @@ import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { formatSwissDate } from '../utils';
 
+const inputClass = 'p-2 border border-gray-300 rounded-md text-sm bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30';
+
 /**
  * Component to display and manage grades for a subject.
  */
-export default function GradeCard({ 
-  subject, 
+export default function GradeCard({
+  subject,
   title = subject,
-  grades = [], 
-  onAddGrade, 
-  onRemoveGrade, 
-  semesterAverage, 
+  grades = [],
+  onAddGrade,
+  onRemoveGrade,
+  semesterAverage,
   exactAverage = null,
   fixedWeight = null,
   hideWeightInput = false,
@@ -25,9 +27,10 @@ export default function GradeCard({
   const [newDate, setNewDate] = useState('');
   const [newName, setNewName] = useState('');
 
-  const handleAdd = () => {
+  const handleAdd = (e) => {
+    e?.preventDefault();
     if (!newGrade || (!hideWeightInput && !weight)) return;
-    const rawGrade = parseFloat(newGrade);
+    const rawGrade = parseFloat(String(newGrade).replace(',', '.'));
     if (!Number.isFinite(rawGrade)) return;
     const clampedGrade = Math.min(6, Math.max(1, rawGrade));
     // Format date to Swiss format if provided
@@ -39,9 +42,6 @@ export default function GradeCard({
     setNewName('');
   };
 
-  // eslint-disable-next-line no-unused-vars
-  const totalWeight = grades.reduce((sum, g) => sum + g.weight, 0);
-
   const formatGrade = (grade) => {
     if (!Number.isFinite(grade)) return '-';
     return grade
@@ -51,10 +51,10 @@ export default function GradeCard({
   };
 
   return (
-    <div className={`border-2 border-blue-200 rounded-lg p-3 sm:p-4 bg-gradient-to-r from-blue-50 to-indigo-50 overflow-hidden max-w-full ${containerClassName}`}>
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2 min-w-0 mr-2">
-          <h3 className="font-semibold text-gray-800 text-sm truncate">{title}</h3>
+    <div className={`min-w-0 border border-blue-200 rounded-xl p-3 sm:p-4 bg-blue-50/70 ${containerClassName}`}>
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+          <h3 className="font-semibold text-gray-800 text-sm min-w-0 break-words" title={title}>{title}</h3>
           {titleActions && (
             <div className="flex items-center gap-1 flex-shrink-0">
               {titleActions}
@@ -62,100 +62,107 @@ export default function GradeCard({
           )}
         </div>
         {Number.isFinite(semesterAverage) && (
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-xs text-gray-600">Ø:</span>
+          <div className="flex items-baseline gap-1.5 flex-shrink-0">
+            <span className="text-xs text-gray-600" aria-hidden="true">Ø</span>
+            <span className="sr-only">Durchschnitt</span>
             <span className={`font-bold text-lg ${
               semesterAverage >= 5.5 ? 'text-green-700' :
               semesterAverage >= 4.0 ? 'text-blue-700' :
               'text-red-700'
             }`}>
               {semesterAverage.toFixed(1)}
-              {Number.isFinite(exactAverage) && (
-                <span className="ml-1 text-xs font-semibold text-gray-500">
-                  ({exactAverage.toFixed(2)})
-                </span>
-              )}
             </span>
+            {Number.isFinite(exactAverage) && (
+              <span className="text-xs font-semibold text-gray-600">
+                ({exactAverage.toFixed(2)})
+              </span>
+            )}
           </div>
         )}
       </div>
 
       {grades.length > 0 && (
-        <div className="mb-3 space-y-1">
-
-          <div className="overflow-x-auto -mx-1 px-1">
-            {grades.map((g) => (
-              <div
-                key={g.id}
-                className="flex items-center text-xs bg-white rounded p-1.5 sm:p-2 border mb-1 min-w-0"
+        <ul className="mb-3 space-y-1" aria-label={`Noten ${title}`}>
+          {grades.map((g) => (
+            <li
+              key={g.id}
+              className="flex items-center gap-2 text-xs bg-white rounded-md pl-2 border border-blue-100 min-w-0"
+            >
+              <span className="font-semibold text-sm text-gray-900 flex-shrink-0">{formatGrade(g.grade)}</span>
+              <span className="text-gray-600 flex-shrink-0">× {g.displayWeight || g.weight}</span>
+              {g.date && <span className="text-gray-600 hidden sm:inline flex-shrink-0">{g.date}</span>}
+              <span className="text-gray-700 flex-1 truncate min-w-0">{g.name || ''}</span>
+              <button
+                type="button"
+                onClick={() => onRemoveGrade(subject, g.id)}
+                className="text-red-600 hover:text-red-800 hover:bg-red-50 flex-shrink-0 h-9 w-9 inline-flex items-center justify-center rounded-md"
+                aria-label={`Note ${formatGrade(g.grade)}${g.name ? ` (${g.name})` : ''} löschen`}
+                title="Note löschen"
               >
-                <span className="font-semibold flex-shrink-0">{formatGrade(g.grade)}</span>
-                <span className="text-gray-400 hidden sm:inline mx-0.5">×</span>
-                <span className="text-gray-400 hidden sm:inline flex-shrink-0">{g.displayWeight || g.weight}</span>
-                <span className="text-gray-400 hidden sm:inline ml-2 flex-shrink-0 text-xs">{g.date ? `(${g.date})` : ''}</span>
-                <span className="text-gray-700 flex-1 truncate italic text-xs ml-2 min-w-0">{g.name || ''}</span>
-                <button
-                  onClick={() => onRemoveGrade(subject, g.id)}
-                  className="text-red-600 hover:text-red-800 flex-shrink-0 p-0.5 ml-1"
-                >
-                  <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
 
-
-
-      <div className="border-t border-blue-200 pt-3">
-        <label className="block text-xs text-gray-700 mb-2 font-semibold">
+      <form onSubmit={handleAdd} className="border-t border-blue-200 pt-3">
+        <p className="text-xs text-gray-700 mb-2 font-semibold">
           Note hinzufügen
-        </label>
+        </p>
         <div className="flex flex-wrap gap-2">
           <input
             type="number"
+            inputMode="decimal"
             step={gradeStep}
             min="1"
             max="6"
             placeholder="Note"
+            aria-label="Note"
             value={newGrade}
             onChange={(e) => setNewGrade(e.target.value)}
             onFocus={(e) => e.target.select()}
-            className="w-20 p-2 border border-gray-300 rounded text-sm"
+            className={`w-20 ${inputClass}`}
           />
+          {!hideWeightInput && (
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="Gew."
+              aria-label="Gewichtung (z. B. 1, 0.5, 1/2 oder 50%)"
+              title="Gewichtung (z. B. 1, 0.5, 1/2 oder 50%)"
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              className={`w-14 text-center ${inputClass}`}
+            />
+          )}
           <input
-            type="text"
-            placeholder="Gewicht"
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-            onFocus={(e) => e.target.select()}
-            className={`${hideWeightInput ? 'hidden' : 'w-10'} p-2 border border-gray-300 rounded text-sm text-center`}
-          />
-          <input
-            type="text"
-            placeholder="DD.MM.YYYY"
+            type="date"
+            aria-label="Datum"
             value={newDate}
             onChange={(e) => setNewDate(e.target.value)}
-            onFocus={(e) => e.target.type = 'date'}
-            onBlur={(e) => { if (!e.target.value) e.target.type = 'text'; }}
-            className="hidden sm:block w-28 p-2 border border-gray-300 rounded text-sm"
+            className={`flex-1 min-w-[7rem] sm:flex-none sm:w-36 ${inputClass}`}
           />
           <input
             type="text"
             placeholder="Thema"
+            aria-label="Thema"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            className="flex-1 min-w-16 p-2 border border-gray-300 rounded text-sm"
+            className={`flex-1 min-w-[6rem] ${inputClass}`}
           />
           <button
-            onClick={handleAdd}
-            className="p-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            type="submit"
+            disabled={!newGrade}
+            className="h-[38px] w-[38px] inline-flex items-center justify-center bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed"
+            aria-label={`Note zu ${title} hinzufügen`}
+            title="Note hinzufügen"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }

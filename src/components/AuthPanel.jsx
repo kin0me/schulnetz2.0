@@ -114,7 +114,7 @@ export default function AuthPanel() {
         {/* Header with gradient */}
         <div className="bg-gradient-to-br from-indigo-600 to-purple-600 px-8 py-10 text-center">
           <div className="mx-auto h-16 w-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center mb-4 shadow-lg">
-            <User className="h-8 w-8 text-white" />
+            <User className="h-8 w-8 text-white" aria-hidden="true" />
           </div>
           <h2 className="text-3xl font-bold text-white mb-2">
             {mode === 'signup' ? 'Konto erstellen' : 'Willkommen'}
@@ -129,7 +129,7 @@ export default function AuthPanel() {
         <div className="px-8 pt-8 pb-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             {signupSuccess && (
-                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                <div className="bg-green-50 border border-green-200 rounded-lg p-4" role="status">
                 <div className="flex items-start gap-3">
                   <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
                   <div>
@@ -216,7 +216,7 @@ export default function AuthPanel() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(s => !s)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500"
+                  className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500 hover:text-gray-700 rounded-r-lg"
                   aria-label={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
                 >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -253,7 +253,7 @@ export default function AuthPanel() {
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(s => !s)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500"
+                      className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500 hover:text-gray-700 rounded-r-lg"
                       aria-label={showConfirmPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
                     >
                       {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -263,13 +263,13 @@ export default function AuthPanel() {
               )}
 
               {formError && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                <div className="bg-red-50 border border-red-200 rounded-lg p-3" role="alert">
                   <p className="text-sm text-red-700">{formError}</p>
                 </div>
               )}
 
             {authError && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3" role="alert">
                 <p className="text-sm text-red-700">{authError}</p>
               </div>
             )}
@@ -277,12 +277,15 @@ export default function AuthPanel() {
             <button
               type="submit"
               disabled={pending}
-              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-lg text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all transform hover:scale-[1.02]"
+              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {pending ? (
-                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                <>
+                  <span className="animate-spin rounded-full h-5 w-5 border-2 border-white/40 border-t-white" aria-hidden="true"></span>
+                  <span className="sr-only">Bitte warten …</span>
+                </>
               ) : (
-                mode === 'signup' ? "🚀 Konto erstellen" : '🚀 Anmelden'
+                mode === 'signup' ? 'Konto erstellen' : 'Anmelden'
               )}
             </button>
 
@@ -292,7 +295,7 @@ export default function AuthPanel() {
                 <div className="w-full border-t border-gray-300"></div>
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-gray-500">oder</span>
+                <span className="px-2 bg-white text-gray-600">oder</span>
               </div>
             </div>
 
@@ -331,8 +334,8 @@ export default function AuthPanel() {
               className="text-sm text-indigo-600 hover:text-indigo-800 font-semibold transition-colors inline-flex items-center gap-1"
             >
               {mode === 'signup'
-                ? '← Bereits ein Konto? Anmelden'
-                : "Noch kein Konto? Konto erstellen!"}
+                ? 'Bereits ein Konto? Anmelden'
+                : 'Noch kein Konto? Konto erstellen'}
             </button>
           </div>
         </div>
