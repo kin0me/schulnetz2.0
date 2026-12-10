@@ -92,7 +92,8 @@ export const LEKTIONENTAFEL = {
     'Naturwissenschaften': [3, 4, 5, 6, 7, 8],
     'Geschichte und Politik': [4, 5, 6],
     'Wirtschaft und Recht': [1, 2],
-    'Interdisziplinäres Arbeiten in den Fächern': [1, 2, 3, 4, 5, 6, 7, 8]
+    // No IDAF in semester 5
+    'Interdisziplinäres Arbeiten in den Fächern': [1, 2, 3, 4, 6, 7, 8]
   },
   DL: {
     'Deutsch': [1, 2, 3, 4, 5, 6, 7, 8],
@@ -103,6 +104,7 @@ export const LEKTIONENTAFEL = {
     'Wirtschaft und Recht Schwerpunktbereich': [4, 5, 6, 7, 8],
     'Wirtschaft und Recht': [1, 2],
     'Geschichte und Politik': [3, 4, 5],
-    'Interdisziplinäres Arbeiten in den Fächern': [1, 2, 3, 4, 5, 6, 7, 8]
+    // No IDAF in semester 5
+    'Interdisziplinäres Arbeiten in den Fächern': [1, 2, 3, 4, 6, 7, 8]
   }
 };

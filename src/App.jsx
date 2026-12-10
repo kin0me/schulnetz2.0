@@ -446,7 +446,8 @@ export default function BMGradeCalculator() {
               weight: weight,
               displayWeight: displayWeight,
               date: g.control_date ? sqlDateToSwiss(g.control_date) : '',
-              name: g.control_name
+              name: g.control_name,
+              semester: g.semester_number ?? null
             });
           });
           setSubjects(subjectsFromDb);
@@ -1307,7 +1308,8 @@ export default function BMGradeCalculator() {
       weight: normalizedWeight,
       displayWeight: normalizedWeight.toString(),
       date: normalizedDate,
-      name: normalizedName
+      name: normalizedName,
+      semester: currentSemester
     };
 
     setSubjects(prev => ({
@@ -1821,10 +1823,14 @@ export default function BMGradeCalculator() {
   ];
   const currentSemesterSubjects = getSubjectsForSemester(currentSemester);
 
+  // Grades without a known semester (local-only) count for the current semester.
+  const isCurrentSemesterGrade = (g) => g.semester === null || g.semester === undefined
+    || Number(g.semester) === Number(currentSemester);
+
   const bmCurrentExactAverage = (() => {
     const averages = currentSemesterSubjects
       .map(subject => {
-        const grades = subjects[subject] || [];
+        const grades = (subjects[subject] || []).filter(isCurrentSemesterGrade);
         if (grades.length === 0) return null;
         const totalWeight = grades.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0);
         if (totalWeight <= 0) return null;
@@ -2222,11 +2228,11 @@ export default function BMGradeCalculator() {
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Übersicht und Einstellungen</h2>
               <div className="grid lg:grid-cols-2 gap-6 mb-6">
                 <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4">
-                  <div className="text-xs text-indigo-700 mb-1">BM</div>
+                  <div className="text-xs text-indigo-700 mb-1">BM – Semesterschnitt S{currentSemester}</div>
                   <div className="text-3xl font-bold text-indigo-900">{formatAverage(bmCurrentAverage, bmCurrentExactAverage)}</div>
                 </div>
                 <div className="rounded-xl border border-amber-100 bg-amber-50 p-4">
-                  <div className="text-xs text-amber-700 mb-1">Berufsschule</div>
+                  <div className="text-xs text-amber-700 mb-1">Berufsschule – Gesamtschnitt</div>
                   <div className="text-3xl font-bold text-amber-900">{formatAverage(efzOverviewAverage, efzRawOverviewAverage)}</div>
                   {(!Number.isFinite(efzOverviewAverage)) && (
                     <div className="text-xs text-amber-600 mt-2">Bitte Noten hinzufügen</div>
@@ -3022,7 +3028,7 @@ export default function BMGradeCalculator() {
                     <div className="grid md:grid-cols-2 gap-4">
                       {currentSemesterSubjects.map(subject => {
                         // Use grades from local state (subjects) which contains the details
-                        const subjectGrades = subjects[subject] || [];
+                        const subjectGrades = (subjects[subject] || []).filter(isCurrentSemesterGrade);
                         return (
                           <GradeCard
                             key={subject}
