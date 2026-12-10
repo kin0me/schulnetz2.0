@@ -382,10 +382,39 @@ export default function BMGradeCalculator() {
       initialLoadAttempted.current = true;
 
       try {
-        // Sync user first
-        console.log('🔄 Syncing user...');
-        const userData = await database.syncUser(bmType);
-        console.log('✅ User synced:', userData);
+        // Fire every independent request at once: the total wait is now that of the
+        // slowest request instead of the sum of ~30 sequential round-trips.
+        const [
+          userResult,
+          gradesResult,
+          semGradesResult,
+          plansResult,
+          goalsResult,
+          examsResult,
+          modulesResult,
+          moduleGradesResult,
+          ueksResult,
+          ipasResult
+        ] = await Promise.allSettled([
+          database.syncUser(bmType),
+          database.getUserGrades(),
+          database.getUserSemesterGrades(),
+          database.getUserSemesterPlans(),
+          database.getUserSubjectGoals(),
+          database.getUserExamGrades(),
+          database.getUserEfzModules(),
+          database.getAllEfzModuleGrades(),
+          database.getEfzUekGrades(),
+          database.getEfzIpa()
+        ]);
+
+        const valueOf = (result, label) => {
+          if (result.status === 'fulfilled') return result.value;
+          console.error(`❌ Failed to load ${label}:`, result.reason);
+          return null;
+        };
+
+        const userData = valueOf(userResult, 'user preferences');
         if (userData) {
           setBmType(userData.bm_type || 'TAL');
           // For semester: use DB value, but fallback to current localStorage value
@@ -398,10 +427,8 @@ export default function BMGradeCalculator() {
           setIsTourCompleted(tourCompletedInDb || tourCompletedInLocal);
         }
 
-        // Load grades and convert to subjects format
-        console.log('📚 Loading grades...');
-        const grades = await database.getUserGrades();
-        console.log('📚 Grades loaded:', grades);
+        // Grades → subjects format
+        const grades = valueOf(gradesResult, 'grades');
         if (grades && grades.length > 0) {
           const subjectsFromDb = {};
           grades.forEach(g => {
@@ -425,8 +452,8 @@ export default function BMGradeCalculator() {
           setSubjects(subjectsFromDb);
         }
 
-        // Load semester grades
-        const semGrades = await database.getUserSemesterGrades();
+        // Semester grades
+        const semGrades = valueOf(semGradesResult, 'semester grades');
         if (semGrades && semGrades.length > 0) {
           const semGradesFromDb = {};
           semGrades.forEach(g => {
@@ -441,8 +468,8 @@ export default function BMGradeCalculator() {
           setSemesterGrades(semGradesFromDb);
         }
 
-        // Load semester plans
-        const plans = await database.getUserSemesterPlans();
+        // Semester plans
+        const plans = valueOf(plansResult, 'semester plans');
         if (plans && plans.length > 0) {
           const plansFromDb = {};
           plans.forEach(p => {
@@ -458,8 +485,8 @@ export default function BMGradeCalculator() {
           setSemesterPlans(plansFromDb);
         }
 
-        // Load subject goals
-        const goals = await database.getUserSubjectGoals();
+        // Subject goals
+        const goals = valueOf(goalsResult, 'subject goals');
         if (goals && goals.length > 0) {
           const goalsFromDb = {};
           goals.forEach(g => {
@@ -468,8 +495,8 @@ export default function BMGradeCalculator() {
           setSubjectGoals(goalsFromDb);
         }
 
-        // Load exam simulator
-        const exams = await database.getUserExamGrades();
+        // Exam simulator
+        const exams = valueOf(examsResult, 'exam grades');
         const examsFromDb = {};
         const finalExamsFromDb = {};
         if (exams && exams.length > 0) {
@@ -487,30 +514,15 @@ export default function BMGradeCalculator() {
         setExamSimulator(examsFromDb);
         setFinalExamGrades(finalExamsFromDb);
 
-        // Load EFZ / Berufsschule data if available
+        // EFZ / Berufsschule
         try {
-          // Load modules from ALL semesters (1-8) to ensure manually added modules are not lost
-          // Previously only loaded up to current semester, which missed modules added to future semesters
-          console.log('🔍 Loading EFZ modules for semesters 1-8');
-
-          // Load modules from all semesters for "Alte Zeugnisse"
-          const allModules = [];
-          for (let s = 1; s <= 8; s++) {
-            try {
-              const semModules = await database.getUserEfzModules(s);
-              console.log(`📦 Semester ${s} modules:`, semModules?.length || 0);
-              if (semModules && semModules.length) {
-                allModules.push(...semModules);
-              }
-            } catch (err) {
-              console.warn(`⚠️ Failed to load modules for semester ${s}:`, err.message || err);
-            }
-          }
-
+          // All modules (semesters 1-8) in one request, ordered by semester then code.
+          const allModules = (valueOf(modulesResult, 'EFZ modules') || [])
+            .filter(m => m.semester >= 1 && m.semester <= 8)
+            .sort((a, b) => a.semester - b.semester);
           console.log(`✅ Total modules loaded: ${allModules.length}`);
 
-          if (allModules && allModules.length) {
-            // Map to local catalog with efz_id and semester
+          if (allModules.length) {
             const catalog = allModules.map(m => ({
               code: m.module_code,
               name: m.name,
@@ -518,15 +530,22 @@ export default function BMGradeCalculator() {
               semester: m.semester
             }));
             setModuleCatalog(catalog);
-            console.log('📋 Module catalog set:', catalog);
 
-            // Load module grades per module
-            const gradesByModule = {};
-            for (const m of catalog) {
-              try {
-                const grades = await database.getEfzModuleGrades(m.efz_id);
-                console.log(`📊 Module ${m.code}: ${grades?.length || 0} grades`);
-                gradesByModule[m.code] = (grades || []).map(g => ({
+            // All module grades in one request, grouped by module client-side.
+            const allModuleGrades = valueOf(moduleGradesResult, 'EFZ module grades');
+            const saved = storage.get('bm-calculator-data', {});
+            let gradesByModule;
+
+            if (allModuleGrades) {
+              const gradesByModuleId = new Map();
+              allModuleGrades.forEach(g => {
+                if (!gradesByModuleId.has(g.module_id)) gradesByModuleId.set(g.module_id, []);
+                gradesByModuleId.get(g.module_id).push(g);
+              });
+
+              gradesByModule = {};
+              catalog.forEach(m => {
+                gradesByModule[m.code] = (gradesByModuleId.get(m.efz_id) || []).map(g => ({
                   id: g.id,
                   grade: parseFloat(g.grade),
                   weight: parseFloat(g.weight || 1),
@@ -536,28 +555,25 @@ export default function BMGradeCalculator() {
                   semester: g.semester || m.semester || currentSemester,
                   source: g.source || 'manual'
                 }));
+              });
+
+              // Save EFZ data to localStorage as backup (only when the load succeeded)
+              try {
+                storage.set('bm-calculator-data', {
+                  ...saved,
+                  moduleCatalog: catalog,
+                  moduleGrades: gradesByModule
+                });
               } catch (err) {
-                console.warn(`⚠️ Failed to load grades for module ${m.code}:`, err.message || err);
+                console.warn('⚠️ Failed to save EFZ data to localStorage:', err.message || err);
               }
+            } else {
+              // Grades request failed: keep the last known grades instead of showing none
+              gradesByModule = saved.moduleGrades || {};
             }
             setModuleGrades(gradesByModule);
-            console.log('✅ Module grades set:', gradesByModule);
-
-            // Save EFZ data to localStorage as backup
-            try {
-              const existing = storage.get('bm-calculator-data', {});
-              storage.set('bm-calculator-data', {
-                ...existing,
-                moduleCatalog: catalog,
-                moduleGrades: gradesByModule
-              });
-              console.log('💾 EFZ data saved to localStorage');
-            } catch (err) {
-              console.warn('⚠️ Failed to save EFZ data to localStorage:', err.message || err);
-            }
           } else {
             console.log('ℹ️ No modules found in database, trying localStorage...');
-            // Fallback to localStorage
             try {
               const saved = storage.get('bm-calculator-data', {});
               if (saved.moduleCatalog && saved.moduleCatalog.length > 0) {
@@ -570,59 +586,39 @@ export default function BMGradeCalculator() {
             }
           }
 
-          try {
-            const ueks = await database.getEfzUekGrades();
-            console.log(`📚 üK grades loaded: ${ueks?.length || 0}`);
-            if (ueks && ueks.length) {
-              setUekGrades(ueks.map(g => ({ id: g.id, grade: parseFloat(g.grade), weight: 1, displayWeight: '1', date: g.date ? sqlDateToSwiss(g.date) : '', name: g.name })));
-              // Save to localStorage
-              try {
-                const existing = storage.get('bm-calculator-data', {});
-                storage.set('bm-calculator-data', { ...existing, uekGrades: ueks });
-              } catch (err) {
-                console.warn('⚠️ Failed to save üK to localStorage:', err.message || err);
-              }
-            }
-          } catch (err) {
-            console.warn('⚠️ Failed to load üK grades:', err.message || err);
-            // Try localStorage
+          // üK grades
+          const ueks = valueOf(ueksResult, 'üK grades');
+          if (ueks && ueks.length) {
+            setUekGrades(ueks.map(g => ({ id: g.id, grade: parseFloat(g.grade), weight: 1, displayWeight: '1', date: g.date ? sqlDateToSwiss(g.date) : '', name: g.name })));
             try {
-              const saved = storage.get('bm-calculator-data', {});
-              if (saved.uekGrades && saved.uekGrades.length > 0) {
-                setUekGrades(saved.uekGrades);
-                console.log('✅ üK grades loaded from localStorage');
-              }
+              const existing = storage.get('bm-calculator-data', {});
+              storage.set('bm-calculator-data', { ...existing, uekGrades: ueks });
             } catch (err) {
-              console.warn('⚠️ Failed to load üK from localStorage:', err.message || err);
+              console.warn('⚠️ Failed to save üK to localStorage:', err.message || err);
+            }
+          } else if (ueksResult.status === 'rejected') {
+            const saved = storage.get('bm-calculator-data', {});
+            if (saved.uekGrades && saved.uekGrades.length > 0) {
+              setUekGrades(saved.uekGrades);
             }
           }
 
-          try {
-            const ipas = await database.getEfzIpa();
-            console.log(`🎓 IPA grades loaded: ${ipas?.length || 0}`);
-            if (ipas && ipas.length) {
-              // take latest final if exists
-              const final = ipas.find(i => i.is_final) || ipas[0];
-              if (final) setIpaGrade(parseFloat(final.grade));
-              // Save to localStorage
-              try {
-                const existing = storage.get('bm-calculator-data', {});
-                storage.set('bm-calculator-data', { ...existing, ipaGrade: parseFloat(final?.grade) });
-              } catch (err) {
-                console.warn('⚠️ Failed to save IPA to localStorage:', err.message || err);
-              }
-            }
-          } catch (err) {
-            console.warn('⚠️ Failed to load IPA grade:', err.message || err);
-            // Try localStorage
+          // IPA
+          const ipas = valueOf(ipasResult, 'IPA grades');
+          if (ipas && ipas.length) {
+            // take latest final if exists
+            const final = ipas.find(i => i.is_final) || ipas[0];
+            if (final) setIpaGrade(parseFloat(final.grade));
             try {
-              const saved = storage.get('bm-calculator-data', {});
-              if (Number.isFinite(saved.ipaGrade)) {
-                setIpaGrade(saved.ipaGrade);
-                console.log('✅ IPA grade loaded from localStorage');
-              }
+              const existing = storage.get('bm-calculator-data', {});
+              storage.set('bm-calculator-data', { ...existing, ipaGrade: parseFloat(final?.grade) });
             } catch (err) {
-              console.warn('⚠️ Failed to load IPA from localStorage:', err.message || err);
+              console.warn('⚠️ Failed to save IPA to localStorage:', err.message || err);
+            }
+          } else if (ipasResult.status === 'rejected') {
+            const saved = storage.get('bm-calculator-data', {});
+            if (Number.isFinite(saved.ipaGrade)) {
+              setIpaGrade(saved.ipaGrade);
             }
           }
         } catch (err) {

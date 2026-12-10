@@ -123,6 +123,16 @@ export async function getModuleGrades(module_id) {
   return data ?? [];
 }
 
+// All module grades of the current user in one request (RLS limits rows to the user).
+export async function getAllModuleGrades() {
+  const { data, error } = await supabase
+    .from('efz_module_grades')
+    .select('id, module_id, grade, weight, date, control_name, source, semester, created_at')
+    .order('date', { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
 export async function addModuleGrade({ module_id, grade, weight = 1, date = null, control_name = null, source = 'manual', semester = 1 }) {
   const payload = {
     module_id,
@@ -235,6 +245,7 @@ export default {
   removeModule,
   updateModule,
   getModuleGrades,
+  getAllModuleGrades,
   addModuleGrade,
   removeModuleGrade,
   getUekGrades,

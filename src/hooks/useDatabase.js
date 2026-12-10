@@ -608,6 +608,16 @@ export function useDatabase(user) {
     }
   }, []);
 
+  // Returns null on failure so callers can tell "no grades" from "load failed".
+  const getAllEfzModuleGrades = useCallback(async () => {
+    try {
+      return await efz.getAllModuleGrades();
+    } catch (err) {
+      console.error('Error fetching all module grades:', err);
+      return null;
+    }
+  }, []);
+
   const addEfzModuleGrade = useCallback(async (payload) => {
     try {
       return await efz.addModuleGrade(payload);
@@ -713,6 +723,7 @@ export function useDatabase(user) {
     removeEfzModule,
     updateEfzModule,
     getEfzModuleGrades,
+    getAllEfzModuleGrades,
     addEfzModuleGrade,
     removeEfzModuleGrade,
     getEfzUekGrades,
