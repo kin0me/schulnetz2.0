@@ -95,7 +95,7 @@ export const calculateRequiredWeightedGrade = (currentGrades, targetAverage, nex
   if (normalizedGrades.length === 0) return null;
 
   const parsedNextWeight = parseWeight(nextWeight);
-  if (!Number.isFinite(parsedNextWeight)) return null;
+  if (!Number.isFinite(parsedNextWeight) || parsedNextWeight <= 0) return null;
 
   const currentTotalWeight = normalizedGrades.reduce((sum, g) => sum + g.weight, 0);
   const totalWeight = currentTotalWeight + parsedNextWeight;

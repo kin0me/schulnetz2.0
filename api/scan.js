@@ -13,6 +13,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const MAX_BASE64_SIZE = 5 * 1024 * 1024; // 5MB limit
 const VALID_SCAN_TYPES = ['SAL', 'BULLETIN', 'EFZ_SAL', 'EFZ_BULLETIN'];
+const SUPPORTED_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 // Whitelist allowed origins
 const ALLOWED_ORIGINS = [
@@ -273,8 +274,7 @@ function buildContentArray(base64Data, mediaType, prompt) {
     ];
   }
 
-  const supportedImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
-  if (!supportedImageTypes.includes(mediaType)) {
+  if (!SUPPORTED_MEDIA_TYPES.includes(mediaType)) {
     throw new Error(`Unsupported media type: ${mediaType}. Use JPG, PNG, WebP, or PDF.`);
   }
 
@@ -374,112 +374,46 @@ async function verifySupabaseToken(token) {
 // RATE LIMITING HELPERS
 // ============================================================================
 
-async function checkRateLimit(userId) {
+/**
+ * Creates a Supabase client that acts as the calling user, so RLS and
+ * auth.uid() apply to its queries.
+ */
+function createUserClient(token) {
+  return createClient(supabaseUrl, supabaseKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+}
+
+/**
+ * Atomically checks the user's quota and records the scan
+ * (public.consume_scan_quota). Fails closed: any error refuses the scan.
+ */
+async function consumeScanQuota(token, scanType) {
   if (!supabase) {
-    console.warn('[RateLimit] Supabase not configured, skipping rate limit check');
-    return { allowed: true, remaining: null };
+    return { allowed: false, error: 'Rate limiting unavailable' };
   }
 
   try {
-    const now = new Date();
-    const fifteenMinutesAgo = new Date(now.getTime() - 15 * 60 * 1000);
-    const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const { data, error } = await createUserClient(token).rpc('consume_scan_quota', {
+      p_scan_type: scanType
+    });
 
-    // Query 15-minute window
-    const { data: recent15m, error: error15m } = await supabase
-      .from('scan_rate_limits')
-      .select('id')
-      .eq('user_id', userId)
-      .gte('scanned_at', fifteenMinutesAgo.toISOString())
-      .lt('scanned_at', now.toISOString());
-
-    if (error15m) {
-      console.warn('[RateLimit] Error checking 15m limit:', error15m.message);
-      // Don't block on error, just log and continue
-      return { allowed: true, remaining: null };
+    if (error || !data) {
+      console.error('[RateLimit] Quota check failed:', error?.message || 'empty response');
+      return { allowed: false, error: 'Rate limit check failed' };
     }
 
-    const count15m = recent15m?.length || 0;
-    const remaining15m = Math.max(0, 3 - count15m);
-
-    // Check 15-minute limit (3 scans)
-    if (count15m >= 3) {
-      console.warn(`[RateLimit] User ${userId} exceeded 15-minute limit (${count15m}/3)`);
-      return {
-        allowed: false,
-        remaining: 0,
-        retryAfter: Math.ceil((fifteenMinutesAgo.getTime() + 15 * 60 * 1000 - now.getTime()) / 1000),
-        reason: 'Rate limit exceeded: 3 scans per 15 minutes'
-      };
-    }
-
-    // Query 24-hour window
-    const { data: recent24h, error: error24h } = await supabase
-      .from('scan_rate_limits')
-      .select('id')
-      .eq('user_id', userId)
-      .gte('scanned_at', twentyFourHoursAgo.toISOString())
-      .lt('scanned_at', now.toISOString());
-
-    if (error24h) {
-      console.warn('[RateLimit] Error checking 24h limit:', error24h.message);
-      // Don't block on error
-      return { allowed: true, remaining: null };
-    }
-
-    const count24h = recent24h?.length || 0;
-    const remaining24h = Math.max(0, 6 - count24h);
-
-    // Check 24-hour limit (6 scans)
-    if (count24h >= 6) {
-      console.warn(`[RateLimit] User ${userId} exceeded 24-hour limit (${count24h}/6)`);
-      return {
-        allowed: false,
-        remaining: 0,
-        retryAfter: Math.ceil((twentyFourHoursAgo.getTime() + 24 * 60 * 60 * 1000 - now.getTime()) / 1000),
-        reason: 'Rate limit exceeded: 6 scans per 24 hours'
-      };
-    }
-
-    console.log(`[RateLimit] User ${userId}: 15m=${count15m}/3, 24h=${count24h}/6`);
     return {
-      allowed: true,
-      remaining: Math.min(remaining15m, remaining24h),
-      remaining15m,
-      remaining24h,
-      limit15m: 3,
-      limit24h: 6
+      allowed: data.allowed === true,
+      reason: data.reason,
+      retryAfter: data.retry_after,
+      remaining15m: data.remaining_15m,
+      remaining24h: data.remaining_24h
     };
   } catch (error) {
     console.error('[RateLimit] Unexpected error:', error.message);
-    // Don't block on unexpected error, just log
-    return { allowed: true, remaining: null };
-  }
-}
-
-async function logScan(userId, scanType, status = 'success') {
-  if (!supabase) {
-    console.warn('[RateLimit] Supabase not configured, skipping scan log');
-    return;
-  }
-
-  try {
-    const { error } = await supabase
-      .from('scan_rate_limits')
-      .insert({
-        user_id: userId,
-        scan_type: scanType,
-        status,
-        scanned_at: new Date().toISOString()
-      });
-
-    if (error) {
-      console.warn('[RateLimit] Error logging scan:', error.message);
-    } else {
-      console.log(`[RateLimit] Scan logged for user ${userId}`);
-    }
-  } catch (error) {
-    console.error('[RateLimit] Error inserting scan log:', error.message);
+    return { allowed: false, error: 'Rate limit check failed' };
   }
 }
 
@@ -537,35 +471,9 @@ export default async function handler(req, res) {
 
     console.log(`[Auth] Authenticated user: ${user.id}`);
 
-    // ========== RATE LIMITING CHECK ==========
-    const rateLimitCheck = await checkRateLimit(user.id);
-    
-    // Add rate limit headers
-    res.setHeader('X-RateLimit-Limit-15m', '3');
-    res.setHeader('X-RateLimit-Limit-24h', '6');
-    
-    if (rateLimitCheck.remaining15m !== undefined) {
-      res.setHeader('X-RateLimit-Remaining-15m', rateLimitCheck.remaining15m);
-    }
-    if (rateLimitCheck.remaining24h !== undefined) {
-      res.setHeader('X-RateLimit-Remaining-24h', rateLimitCheck.remaining24h);
-    }
-
-    if (!rateLimitCheck.allowed) {
-      console.warn(`[RateLimit] Request blocked: ${rateLimitCheck.reason}`);
-      if (rateLimitCheck.retryAfter) {
-        res.setHeader('Retry-After', rateLimitCheck.retryAfter);
-      }
-      return res.status(429).json({
-        error: rateLimitCheck.reason,
-        retryAfter: rateLimitCheck.retryAfter,
-        limit15m: 3,
-        limit24h: 6
-      });
-    }
-
     // ========== INPUT VALIDATION ==========
-    let { image, scanType } = req.body;
+    // Validate before consuming quota so malformed requests don't count.
+    let { image, scanType } = req.body || {};
 
     // Normalize scanType to avoid case-sensitivity or naming issues
     if (scanType) {
@@ -575,7 +483,7 @@ export default async function handler(req, res) {
       }
     }
 
-    if (!image) {
+    if (!image || typeof image !== 'string') {
       console.warn('[Validation] No image provided');
       return res.status(400).json({ error: 'No image provided' });
     }
@@ -602,14 +510,50 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid data URI format' });
     }
 
-    // ========== PROCESSING ==========
+    const { mediaType, base64Data } = parseDataUri(image);
+    if (!SUPPORTED_MEDIA_TYPES.includes(mediaType)) {
+      console.warn(`[Validation] Unsupported media type: ${mediaType}`);
+      return res.status(400).json({
+        error: 'Unsupported media type. Use JPG, PNG, WebP, or PDF.'
+      });
+    }
+
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
       console.error('Missing Anthropic API key');
       return res.status(500).json({ error: 'Server configuration error' });
     }
 
-    const { mediaType, base64Data } = parseDataUri(image);
+    // ========== RATE LIMITING (atomic check + record) ==========
+    const quota = await consumeScanQuota(token, scanType);
+
+    res.setHeader('X-RateLimit-Limit-15m', '3');
+    res.setHeader('X-RateLimit-Limit-24h', '6');
+    if (Number.isFinite(quota.remaining15m)) {
+      res.setHeader('X-RateLimit-Remaining-15m', quota.remaining15m);
+    }
+    if (Number.isFinite(quota.remaining24h)) {
+      res.setHeader('X-RateLimit-Remaining-24h', quota.remaining24h);
+    }
+
+    if (quota.error) {
+      return res.status(503).json({ error: 'Scan temporarily unavailable, please retry later' });
+    }
+
+    if (!quota.allowed) {
+      console.warn(`[RateLimit] Request blocked for user ${user.id}: ${quota.reason}`);
+      if (Number.isFinite(quota.retryAfter)) {
+        res.setHeader('Retry-After', String(quota.retryAfter));
+      }
+      return res.status(429).json({
+        error: quota.reason,
+        retryAfter: quota.retryAfter,
+        limit15m: 3,
+        limit24h: 6
+      });
+    }
+
+    // ========== PROCESSING ==========
     console.log(`📸 Media type: ${mediaType}, size: ${base64Data.length} bytes`);
 
     const claudeResponse = await analyzeDocumentWithClaude(
@@ -619,15 +563,11 @@ export default async function handler(req, res) {
       apiKey
     );
 
-    // Log successful scan
-    await logScan(user.id, scanType, 'success');
-
     res.json(claudeResponse);
 
   } catch (error) {
-    console.error('❌ /api/scan error:', error.message);
-    res.status(error.message.includes('400') ? 400 : 500).json({
-      error: error.message
-    });
+    // Log details server-side only; never expose internal messages.
+    console.error('❌ /api/scan error:', error);
+    res.status(500).json({ error: 'Document analysis failed' });
   }
 }
