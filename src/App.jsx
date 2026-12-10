@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Book, Calculator, TrendingUp, Target, GraduationCap, LogOut, ChartNoAxesGantt, Binary, NotebookPen, Edit, X, Check, Camera } from 'lucide-react';
+import { Book, Calculator, TrendingUp, Target, GraduationCap, LogOut, ChartNoAxesGantt, Binary, NotebookPen, Edit, X, Check, Camera, Upload, Trash2, ChevronDown, CircleHelp, CheckCircle, XCircle, AlertTriangle, PartyPopper } from 'lucide-react';
 import { Joyride, ACTIONS, STATUS } from 'react-joyride';
 import { BM_SUBJECTS, EXAM_COMPONENTS, EXAM_SUBJECTS, LEKTIONENTAFEL } from './constants';
 import { GradeCard, SemesterSimulatorCard, BulletinAnalysis, PromotionStatus, AuthPanel, OnboardingSetup } from './components';
@@ -67,13 +67,13 @@ const MiniFooter = () => (
 );
 
 const AuthBackdrop = ({ children, contentClassName = 'w-full max-w-xl' }) => (
-  <div className="relative h-screen flex flex-col items-center justify-center px-4 bg-gradient-to-br from-[#eef2ff] via-[#fdfbff] to-[#e5e4ff]">
+  <div className="relative min-h-screen flex flex-col items-center justify-center px-4 pt-8 bg-gradient-to-br from-[#eef2ff] via-[#fdfbff] to-[#e5e4ff]">
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       <div className="absolute -top-12 -right-6 h-64 w-64 rounded-full bg-indigo-200/50 blur-3xl" />
       <div className="absolute -bottom-16 -left-10 h-72 w-72 rounded-full bg-purple-200/40 blur-3xl" />
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/20 to-transparent" />
     </div>
-    <div className={`relative z-10 overflow-y-auto max-h-screen flex flex-col items-center ${contentClassName}`}>
+    <div className={`relative z-10 flex flex-col items-center ${contentClassName}`}>
       <div className="flex-grow flex items-center justify-center w-full">
         {children}
       </div>
@@ -167,20 +167,11 @@ const DatenschutzPage = () => (
 );
 
 const LoadingState = () => (
-  <div className="flex flex-col items-center gap-4 rounded-3xl bg-white/80 px-8 py-10 shadow-2xl backdrop-blur">
-    <div className="h-14 w-14 rounded-full border-4 border-indigo-100 border-t-indigo-500 animate-spin" aria-label="Loading" />
+  <div className="flex flex-col items-center gap-4 rounded-3xl bg-white/80 px-8 py-10 shadow-2xl backdrop-blur" role="status">
+    <div className="h-14 w-14 rounded-full border-4 border-indigo-100 border-t-indigo-500 animate-spin" aria-hidden="true" />
     <div className="text-center">
       <p className="text-lg font-semibold text-gray-900">Session wird vorbereitet…</p>
-      <p className="text-sm text-gray-500">Das dauert nur einen Moment</p>
-    </div>
-    <div className="flex items-center gap-2">
-      {[0, 150, 300].map(delay => (
-        <span
-          key={delay}
-          className="h-2.5 w-2.5 rounded-full bg-indigo-500 animate-bounce"
-          style={{ animationDelay: `${delay}ms` }}
-        />
-      ))}
+      <p className="text-sm text-gray-600">Das dauert nur einen Moment</p>
     </div>
   </div>
 );
@@ -887,7 +878,7 @@ export default function BMGradeCalculator() {
   useEffect(() => {
     const handlePaste = (e) => {
       // Ignore if typing in input
-      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type !== 'file')) return;
 
       const items = e.clipboardData?.items;
       if (!items) return;
@@ -2136,14 +2127,14 @@ export default function BMGradeCalculator() {
               </h1>
               {user && (
                 <p className="mt-3 text-lg sm:text-xl font-semibold text-gray-800">
-                  Hallo, {userFirstName} !
+                  Hallo, {userFirstName}!
                 </p>
               )}
             </div>
             <div className="flex flex-col items-end gap-3 flex-shrink-0">
               {user && (
-                <div className="inline-flex items-center justify-center gap-2 text-sm text-gray-600 bg-gray-50 border border-gray-200 px-3 py-2 rounded-full font-medium">
-                  <div className={`w-2 h-2 rounded-full animate-pulse ${(database.userId && database.loading === false)
+                <div role="status" className="inline-flex items-center justify-center gap-2 text-sm text-gray-700 bg-gray-50 border border-gray-200 px-3 py-2 rounded-full font-medium">
+                  <div aria-hidden="true" className={`w-2 h-2 rounded-full ${(database.userId && database.loading === false)
                     ? 'bg-green-500'
                     : 'bg-red-500'
                     }`}></div>
@@ -2159,8 +2150,8 @@ export default function BMGradeCalculator() {
                   disabled={signOutPending}
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <LogOut className="h-4 w-4" />
-                  {signOutPending ? '...' : 'Abmelden'}
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  {signOutPending ? 'Abmelden …' : 'Abmelden'}
                 </button>
               )}
             </div>
@@ -2168,59 +2159,66 @@ export default function BMGradeCalculator() {
         </header>
 
         {/* Main pages */}
-        <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 border border-gray-100 overflow-visible">
+        <main className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 border border-gray-100 overflow-visible">
           {/* Mobile: Main page dropdown */}
           <div className="sm:hidden mb-6">
             <select
+              aria-label="Bereich wählen"
               value={mainTab}
               onChange={(e) => setMainTab(e.target.value)}
-              className="w-full p-3 bg-cyan-600 text-white rounded-xl font-medium text-center appearance-none cursor-pointer shadow-lg"
+              className={`w-full p-3 pr-10 text-white rounded-xl font-medium text-center appearance-none cursor-pointer shadow-md ${mainTab === 'berufsschule' ? 'bg-amber-700' : mainTab === 'bm' ? 'bg-indigo-600' : 'bg-cyan-700'}`}
               style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='white'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 12px center', backgroundSize: '20px' }}
             >
-              <option value="overview" className="bg-white text-gray-800">🏠 Übersicht</option>
-              <option value="berufsschule" className="bg-white text-gray-800">👾 Berufsschule</option>
-              <option value="bm" className="bg-white text-gray-800">📚 BM</option>
+              <option value="overview" className="bg-white text-gray-800">Übersicht</option>
+              <option value="berufsschule" className="bg-white text-gray-800">Berufsschule</option>
+              <option value="bm" className="bg-white text-gray-800">BM</option>
             </select>
           </div>
 
           {/* Desktop: Main page buttons */}
-          <div className="hidden sm:flex gap-2 mb-8 justify-center flex-wrap">
+          <nav aria-label="Bereiche" className="hidden sm:flex gap-2 mb-8 justify-center flex-wrap">
             <button
+              type="button"
               onClick={() => setMainTab('overview')}
-              className={`px-4 py-2.5 rounded-xl font-medium whitespace-nowrap transition-all duration-200 flex items-center gap-2 ${mainTab === 'overview'
-                ? 'bg-gradient-to-r from-cyan-600 to-cyan-500 text-white shadow-lg shadow-cyan-200'
-                : 'bg-gray-50 text-gray-700 hover:bg-gray-100 hover:shadow-md border border-gray-200'
+              aria-current={mainTab === 'overview' ? 'page' : undefined}
+              className={`px-4 py-2.5 rounded-xl font-medium whitespace-nowrap transition-colors duration-150 flex items-center gap-2 border ${mainTab === 'overview'
+                ? 'bg-cyan-700 border-cyan-700 text-white shadow-md'
+                : 'bg-gray-50 text-gray-700 hover:bg-gray-100 border-gray-200'
                 }`}
               data-tour="tab-overview"
             >
-              <ChartNoAxesGantt className="w-4 h-4" />
+              <ChartNoAxesGantt className="w-4 h-4" aria-hidden="true" />
               Übersicht
             </button>
 
             <button
+              type="button"
               onClick={() => setMainTab('berufsschule')}
-              className={`px-4 py-2.5 rounded-xl font-medium whitespace-nowrap transition-all duration-200 flex items-center gap-2 ${mainTab === 'berufsschule'
-                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-200'
-                : 'bg-gray-50 text-gray-700 hover:bg-gray-100 hover:shadow-md border border-gray-200'
+              aria-current={mainTab === 'berufsschule' ? 'page' : undefined}
+              className={`px-4 py-2.5 rounded-xl font-medium whitespace-nowrap transition-colors duration-150 flex items-center gap-2 border ${mainTab === 'berufsschule'
+                ? 'bg-amber-700 border-amber-700 text-white shadow-md'
+                : 'bg-gray-50 text-gray-700 hover:bg-gray-100 border-gray-200'
                 }`}
               data-tour="tab-berufsschule"
             >
-              <Binary className="w-4 h-4" />
+              <Binary className="w-4 h-4" aria-hidden="true" />
               Berufsschule
             </button>
 
             <button
+              type="button"
               onClick={() => setMainTab('bm')}
-              className={`px-4 py-2.5 rounded-xl font-medium whitespace-nowrap transition-all duration-200 flex items-center gap-2 ${mainTab === 'bm'
-                ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-lg shadow-indigo-200'
-                : 'bg-gray-50 text-gray-700 hover:bg-gray-100 hover:shadow-md border border-gray-200'
+              aria-current={mainTab === 'bm' ? 'page' : undefined}
+              className={`px-4 py-2.5 rounded-xl font-medium whitespace-nowrap transition-colors duration-150 flex items-center gap-2 border ${mainTab === 'bm'
+                ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
+                : 'bg-gray-50 text-gray-700 hover:bg-gray-100 border-gray-200'
                 }`}
               data-tour="tab-bm"
             >
-              <NotebookPen className="w-4 h-4" />
+              <NotebookPen className="w-4 h-4" aria-hidden="true" />
               BM
             </button>
-          </div>
+          </nav>
 
           {/* Page 1: Overview */}
           {mainTab === 'overview' && (
@@ -2228,22 +2226,23 @@ export default function BMGradeCalculator() {
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Übersicht und Einstellungen</h2>
               <div className="grid lg:grid-cols-2 gap-6 mb-6">
                 <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4">
-                  <div className="text-xs text-indigo-700 mb-1">BM – Semesterschnitt S{currentSemester}</div>
+                  <div className="text-sm text-indigo-800 mb-1">BM – Semesterschnitt S{currentSemester}</div>
                   <div className="text-3xl font-bold text-indigo-900">{formatAverage(bmCurrentAverage, bmCurrentExactAverage)}</div>
                 </div>
                 <div className="rounded-xl border border-amber-100 bg-amber-50 p-4">
-                  <div className="text-xs text-amber-700 mb-1">Berufsschule – Gesamtschnitt</div>
+                  <div className="text-sm text-amber-800 mb-1">Berufsschule – Gesamtschnitt</div>
                   <div className="text-3xl font-bold text-amber-900">{formatAverage(efzOverviewAverage, efzRawOverviewAverage)}</div>
                   {(!Number.isFinite(efzOverviewAverage)) && (
-                    <div className="text-xs text-amber-600 mt-2">Bitte Noten hinzufügen</div>
+                    <div className="text-xs text-amber-800 mt-2">Noch keine Modulnoten erfasst</div>
                   )}
                 </div>
               </div>
 
               <div className="grid lg:grid-cols-2 gap-4 mb-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">BM-Typ</label>
+                  <label htmlFor="settings-bm-type" className="block text-sm font-medium text-gray-700 mb-2">BM-Typ</label>
                   <select
+                    id="settings-bm-type"
                     value={bmType}
                     onChange={async (e) => {
                       const newBmType = e.target.value;
@@ -2259,16 +2258,14 @@ export default function BMGradeCalculator() {
                     }}
                     className="w-full p-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50 transition-all"
                   >
-                    <option value="TAL">TAL - Technique, Architecture, Life Sciences</option>
-                    <option value="DL">DL - Dienstleistung</option>
+                    <option value="TAL">TAL – Technik, Architektur & Life Sciences</option>
+                    <option value="DL">DL – Dienstleistungen</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Aktuelles Semester</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="8"
+                  <label htmlFor="settings-semester" className="block text-sm font-medium text-gray-700 mb-2">Aktuelles Semester</label>
+                  <select
+                    id="settings-semester"
                     value={currentSemester}
                     onChange={async (e) => {
                       const newSemester = parseInt(e.target.value, 10);
@@ -2284,7 +2281,11 @@ export default function BMGradeCalculator() {
                       }
                     }}
                     className="w-full p-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50 transition-all"
-                  />
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map(sem => (
+                      <option key={sem} value={sem}>Semester {sem}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -2292,17 +2293,20 @@ export default function BMGradeCalculator() {
 
               <div className="mb-4">
                 <button
+                  type="button"
                   onClick={() => setShowProfileSettings(!showProfileSettings)}
-                  className="flex items-center gap-2 text-lg font-semibold text-gray-900 hover:text-indigo-600 transition-colors"
+                  aria-expanded={showProfileSettings}
+                  aria-controls="profile-settings"
+                  className="flex items-center gap-2 text-lg font-semibold text-gray-900 hover:text-indigo-700 transition-colors rounded-md"
                 >
                   <span>Profil und Sicherheit</span>
-                  <span className="text-sm text-gray-500">{showProfileSettings ? '▼' : '▶'}</span>
+                  <ChevronDown className={`h-5 w-5 text-gray-500 transition-transform ${showProfileSettings ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
-                <p className="text-sm text-gray-500 mt-1">Name, E-Mail und Passwort verwalten.</p>
+                <p className="text-sm text-gray-600 mt-1">Name, E-Mail und Passwort verwalten.</p>
               </div>
 
               {showProfileSettings && (
-                <div className="mt-4">
+                <div className="mt-4" id="profile-settings">
                   <AccountSettings user={user} />
                 </div>
               )}
@@ -2314,34 +2318,42 @@ export default function BMGradeCalculator() {
             <div>
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Berufsschule (EFZ)</h2>
 
-              <div className="flex flex-wrap gap-2 mb-6">
+              <div className="flex flex-wrap gap-2 mb-6" role="group" aria-label="Berufsschule-Ansicht">
                 <button
+                  type="button"
                   onClick={() => setEfzTab('scan-sal')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium ${efzTab === 'scan-sal' ? 'bg-amber-600 text-white' : 'bg-gray-100 text-gray-700'
+                  aria-pressed={efzTab === 'scan-sal'}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${efzTab === 'scan-sal' ? 'bg-amber-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   data-tour="efz-aktuell"
                 >
                   Aktuell
                 </button>
                 <button
+                  type="button"
                   onClick={() => setEfzTab('simulation')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium ${efzTab === 'simulation' ? 'bg-amber-600 text-white' : 'bg-gray-100 text-gray-700'
+                  aria-pressed={efzTab === 'simulation'}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${efzTab === 'simulation' ? 'bg-amber-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   data-tour="efz-simulation"
                 >
                   Modulsimulation
                 </button>
                 <button
+                  type="button"
                   onClick={() => setEfzTab('previous')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium ${efzTab === 'previous' ? 'bg-amber-600 text-white' : 'bg-gray-100 text-gray-700'
+                  aria-pressed={efzTab === 'previous'}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${efzTab === 'previous' ? 'bg-amber-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   data-tour="efz-previous"
                 >
                   Alte Zeugnisse
                 </button>
                 <button
+                  type="button"
                   onClick={() => setEfzTab('final')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium ${efzTab === 'final' ? 'bg-amber-600 text-white' : 'bg-gray-100 text-gray-700'
+                  aria-pressed={efzTab === 'final'}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${efzTab === 'final' ? 'bg-amber-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   data-tour="efz-final"
                 >
@@ -2351,36 +2363,38 @@ export default function BMGradeCalculator() {
 
               {efzTab === 'scan-sal' && (
                 <>
-                  <div
+                  <section
                     ref={salPasteContainerRef}
-                    className="mb-6 w-full rounded-lg shadow-sm p-6 border-2 bg-blue-50 border-blue-200"
-                    tabIndex={0}
+                    aria-label="SAL scannen"
+                    className="mb-6 w-full rounded-xl p-4 sm:p-6 border bg-blue-50/70 border-blue-200"
                   >
-                    <div className="flex items-center justify-start gap-3 mb-4">
-                      <Camera className="w-5 h-5 text-purple-600" />
+                    <div className="flex items-center justify-start gap-2 mb-4">
+                      <Camera className="w-5 h-5 text-blue-600" aria-hidden="true" />
                       <h3 className="text-lg font-semibold text-gray-800">
                         SAL scannen
                       </h3>
                     </div>
-                    <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100">
+                    <label className={`flex flex-col items-center justify-center w-full min-h-[8rem] px-4 py-5 border-2 border-dashed border-gray-300 rounded-lg bg-white/70 hover:bg-white hover:border-gray-400 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:ring-offset-2 transition-colors ${efzIsAnalyzing ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}>
+                      <Upload className="w-8 h-8 text-gray-500 mb-2" aria-hidden="true" />
                       <div className="text-sm text-gray-600 text-center">
-                        SAL-Screenshot importieren (JPG, PNG)<br />
-                        <span className="text-xs text-gray-500">Cmd+V / Ctrl+V zum Einfügen</span>
-                        <span className="mt-1 block text-xs text-orange-600">Zu starkes Herauszoomen führt zu Scanfehlern.</span>
+                        <span className="font-medium text-gray-800">SAL-Screenshot auswählen</span> (JPG, PNG)<br />
+                        <span className="text-xs text-gray-600">oder mit Cmd+V / Ctrl+V einfügen</span>
+                        <span className="mt-1 block text-xs text-orange-700">Nicht zu stark herauszoomen, sonst wird der Scan ungenau.</span>
                       </div>
                       <input
                         type="file"
-                        className="hidden"
+                        className="sr-only"
                         accept="image/*"
                         onChange={handleEfzSalUpload}
                         disabled={efzIsAnalyzing}
                       />
                     </label>
 
+                    <div role="status" aria-live="polite">
                     {efzIsAnalyzing && (
-                      <div className="flex items-center justify-center p-4 bg-blue-50 rounded-lg">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mr-3"></div>
-                        <span className="text-blue-600">Analyse läuft ...</span>
+                      <div className="mt-4 flex items-center justify-center p-4 bg-blue-50 rounded-lg">
+                        <div className="animate-spin rounded-full h-6 w-6 border-2 border-blue-200 border-t-blue-600 mr-3" aria-hidden="true"></div>
+                        <span className="text-blue-700">Analyse läuft …</span>
                       </div>
                     )}
                     {efzAnalysisResult?.error && (
@@ -2400,84 +2414,111 @@ export default function BMGradeCalculator() {
                         )}
                       </div>
                     )}
-                  </div>
+                    </div>
+                  </section>
 
-                  <div className="mb-6 w-full bg-white rounded-xl border border-gray-200 p-4">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+                  <section className="mb-8 w-full" aria-labelledby="efz-modules-heading">
+                    <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-4">
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-800">Module</h3>
-                        <p className="text-xs text-gray-600">Module hinzufügen und danach Noten erfassen.</p>
+                        <h3 id="efz-modules-heading" className="text-lg font-semibold text-gray-800">Module S{currentSemester}</h3>
+                        <p className="text-sm text-gray-600">Module hinzufügen und danach Noten erfassen.</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {editingModuleCode ? (
-                          <div className="flex gap-1">
+                          <form
+                            className="flex flex-wrap gap-2 w-full md:w-auto"
+                            aria-label={`Modul ${editingModuleCode} umbenennen`}
+                            onSubmit={(e) => { e.preventDefault(); saveModuleEdit(); }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                setEditingModuleCode(null);
+                                setEditingModuleForm({ code: '', name: '' });
+                              }
+                            }}
+                          >
                             <input
                               type="text"
                               placeholder="Code"
+                              aria-label="Modulcode"
+                              autoFocus
                               value={editingModuleForm.code}
                               onChange={(e) => setEditingModuleForm({ ...editingModuleForm, code: e.target.value })}
-                              className="w-24 p-2 border border-gray-300 rounded text-sm"
+                              className="w-24 p-2 border border-gray-300 rounded-md text-sm"
                             />
                             <input
                               type="text"
-                              placeholder="Name"
+                              placeholder="Modulname"
+                              aria-label="Modulname"
                               value={editingModuleForm.name}
                               onChange={(e) => setEditingModuleForm({ ...editingModuleForm, name: e.target.value })}
-                              className="w-40 p-2 border border-gray-300 rounded text-sm"
+                              className="flex-1 min-w-[10rem] md:w-56 p-2 border border-gray-300 rounded-md text-sm"
                             />
                             <button
-                              onClick={saveModuleEdit}
-                              className="px-3 py-2 bg-green-600 text-white rounded text-sm hover:bg-green-700 inline-flex items-center gap-1"
+                              type="submit"
+                              className="h-[38px] px-3 bg-green-700 text-white rounded-md text-sm hover:bg-green-800 inline-flex items-center gap-1"
                             >
-                              <Check className="w-4 h-4" />
+                              <Check className="w-4 h-4" aria-hidden="true" />
+                              Speichern
                             </button>
                             <button
+                              type="button"
                               onClick={() => {
                                 setEditingModuleCode(null);
                                 setEditingModuleForm({ code: '', name: '' });
                               }}
-                              className="px-3 py-2 bg-gray-400 text-white rounded text-sm hover:bg-gray-500 inline-flex items-center gap-1"
+                              className="h-[38px] px-3 bg-gray-100 text-gray-700 rounded-md text-sm hover:bg-gray-200 inline-flex items-center gap-1"
                             >
-                              <X className="w-4 h-4" />
+                              Abbrechen
                             </button>
-                          </div>
+                          </form>
                         ) : (
-                          <div className="flex flex-wrap gap-2">
+                          <form
+                            className="flex flex-wrap gap-2 w-full md:w-auto"
+                            aria-label="Modul hinzufügen"
+                            onSubmit={(e) => { e.preventDefault(); addModule(); }}
+                          >
                             <input
                               type="text"
-                              placeholder="Code (z. B. M152)"
+                              placeholder="Code, z. B. M152"
+                              aria-label="Modulcode"
+                              aria-invalid={moduleFormError && !newModuleCode.trim()}
                               value={newModuleCode}
                               onChange={(e) => {
                                 setNewModuleCode(e.target.value);
                                 setModuleFormError(false);
                               }}
-                              className={`w-32 p-2 border rounded text-sm ${moduleFormError && !newModuleCode.trim() ? 'border-red-400 bg-red-50' : 'border-gray-300'}`}
+                              className={`w-28 p-2 border rounded-md text-sm ${moduleFormError && !newModuleCode.trim() ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                             />
                             <input
                               type="text"
                               placeholder="Modulname"
+                              aria-label="Modulname"
+                              aria-invalid={moduleFormError && !newModuleName.trim()}
                               value={newModuleName}
                               onChange={(e) => {
                                 setNewModuleName(e.target.value);
                                 setModuleFormError(false);
                               }}
-                              className={`w-48 p-2 border rounded text-sm ${moduleFormError && !newModuleName.trim() ? 'border-red-400 bg-red-50' : 'border-gray-300'}`}
+                              className={`flex-1 min-w-[9rem] md:w-56 p-2 border rounded-md text-sm ${moduleFormError && !newModuleName.trim() ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                             />
                             <button
-                              onClick={addModule}
-                              className="px-4 py-2 bg-amber-600 text-white rounded hover:bg-amber-700"
+                              type="submit"
+                              className="h-[38px] w-full sm:w-auto px-4 bg-amber-700 text-white text-sm font-medium rounded-md hover:bg-amber-800"
                             >
-                              Hinzufügen
+                              Modul hinzufügen
                             </button>
-                          </div>
+                            {moduleFormError && (
+                              <p className="w-full text-sm text-red-700" role="alert">Bitte Code und Modulname eingeben.</p>
+                            )}
+                          </form>
                         )}
                       </div>
                     </div>
 
                     {efzCurrentModules.length === 0 ? (
-                      <p className="text-sm text-gray-500">Noch keine Module erfasst.</p>
+                      <p className="text-sm text-gray-600 rounded-xl border border-dashed border-gray-300 p-4">Noch keine Module für S{currentSemester}. Füge oben dein erstes Modul hinzu oder scanne deine SAL-Noten.</p>
                     ) : (
-                      <div className="grid md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {efzCurrentModules.map(module => {
                           const label = module.name ? `${module.code} - ${module.name}` : module.code;
                           return (
@@ -2488,28 +2529,34 @@ export default function BMGradeCalculator() {
                                 titleActions={
                                   <>
                                     <button
+                                      type="button"
                                       onClick={() => moveModuleToSemester(module.code, Math.max(1, currentSemester - 1))}
-                                      className="px-2 py-1.5 bg-purple-100 hover:bg-purple-200 rounded text-purple-700 text-xs font-medium"
+                                      className="h-8 px-2 bg-white border border-gray-200 hover:bg-gray-50 rounded-md text-gray-700 text-xs font-medium"
                                       title="In Alte Zeugnisse verschieben"
+                                      aria-label={`${module.code} in Alte Zeugnisse verschieben`}
                                     >
-                                      Alt
+                                      Zu Alt
                                     </button>
                                     <button
+                                      type="button"
                                       onClick={() => {
                                         setEditingModuleCode(module.code);
                                         setEditingModuleForm({ code: module.code, name: module.name });
                                       }}
-                                      className="p-1.5 bg-gray-100 hover:bg-gray-200 rounded text-gray-700"
+                                      className="h-8 w-8 inline-flex items-center justify-center bg-white border border-gray-200 hover:bg-gray-50 rounded-md text-gray-700"
                                       title="Modul umbenennen"
+                                      aria-label={`${module.code} umbenennen`}
                                     >
-                                      <Edit className="w-4 h-4" />
+                                      <Edit className="w-4 h-4" aria-hidden="true" />
                                     </button>
                                     <button
+                                      type="button"
                                       onClick={() => removeModule(module.code)}
-                                      className="p-1.5 bg-red-100 hover:bg-red-200 rounded text-red-700"
+                                      className="h-8 w-8 inline-flex items-center justify-center bg-white border border-red-200 hover:bg-red-50 rounded-md text-red-700"
                                       title="Modul löschen"
+                                      aria-label={`${module.code} löschen`}
                                     >
-                                      <X className="w-4 h-4" />
+                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                                     </button>
                                   </>
                                 }
@@ -2528,12 +2575,13 @@ export default function BMGradeCalculator() {
                         })}
                       </div>
                     )}
-                  </div>
+                  </section>
 
-                  <div className="mb-6 bg-white rounded-xl border border-gray-200 p-4">
-                    <h3 className="text-lg font-semibold text-gray-800 mb-3">üK</h3>
+                  <section className="mb-6" aria-labelledby="efz-uek-heading">
+                    <h3 id="efz-uek-heading" className="text-lg font-semibold text-gray-800 mb-3">Überbetriebliche Kurse (üK)</h3>
                     <GradeCard
                       subject="üK"
+                      title="üK-Noten"
                       grades={uekGrades}
                       onAddGrade={(subject, grade, _weight, date, name) => addUekGrade(subject, grade, 1, date, name)}
                       onRemoveGrade={removeUekGrade}
@@ -2544,7 +2592,7 @@ export default function BMGradeCalculator() {
                       fixedWeight={1}
                       hideWeightInput
                     />
-                  </div>
+                  </section>
                 </>
               )}
 
@@ -2553,7 +2601,7 @@ export default function BMGradeCalculator() {
                   {efzCurrentModules.length > 0 ? (
                     <div className="mb-6 w-full">
                       <h3 className="text-lg font-semibold text-gray-800 mb-3">Modulsimulation</h3>
-                      <div className="grid md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {efzCurrentModules.map(module => {
                           const moduleId = module.code;
                           const label = module.name ? `${module.code} - ${module.name}` : module.code;
@@ -2583,9 +2631,15 @@ export default function BMGradeCalculator() {
                       </div>
                     </div>
                   ) : (
-                    <div className="w-full p-6 bg-blue-50 border border-blue-200 rounded-lg text-center">
-                      <p className="text-gray-700 mb-2">Noch keine Module für dieses Semester hinzugefügt.</p>
-                      <p className="text-sm text-gray-600">Füge Module unter dem Reiter "Aktuell" hinzu, um sie hier zu simulieren.</p>
+                    <div className="w-full p-6 border border-dashed border-gray-300 rounded-xl text-center">
+                      <p className="text-gray-800 mb-3">Noch keine Module für S{currentSemester} hinzugefügt.</p>
+                      <button
+                        type="button"
+                        onClick={() => setEfzTab('scan-sal')}
+                        className="px-4 py-2 bg-amber-700 text-white text-sm font-medium rounded-md hover:bg-amber-800"
+                      >
+                        Module unter «Aktuell» hinzufügen
+                      </button>
                     </div>
                   )}
                 </>
@@ -2601,12 +2655,16 @@ export default function BMGradeCalculator() {
                   />
 
                   {/* Manual entry for old module averages */}
-                  <div className="mb-6 w-full rounded-lg shadow-sm p-6 border-2 bg-green-50 border-green-200">
-                    <h3 className="text-lg font-semibold text-gray-800 mb-4">Alte Moduldurchschnitte hinzufügen</h3>
-                    <div className="grid md:grid-cols-4 gap-3">
+                  <form
+                    className="mb-6 w-full rounded-xl p-4 sm:p-6 border bg-green-50/70 border-green-200"
+                    onSubmit={(e) => { e.preventDefault(); addEfzManualModuleAverage(); }}
+                  >
+                    <h3 className="text-lg font-semibold text-gray-800 mb-4">Alten Moduldurchschnitt hinzufügen</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-xs text-gray-600 mb-1">Modulcode</label>
+                        <label htmlFor="efz-manual-module" className="block text-xs text-gray-700 mb-1">Modulcode</label>
                         <input
+                          id="efz-manual-module"
                           type="text"
                           placeholder="z. B. M152"
                           value={efzManualModuleId}
@@ -2615,8 +2673,9 @@ export default function BMGradeCalculator() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-600 mb-1">Semester</label>
+                        <label htmlFor="efz-manual-semester" className="block text-xs text-gray-700 mb-1">Semester</label>
                         <select
+                          id="efz-manual-semester"
                           value={efzManualModuleSemester}
                           onChange={(e) => setEfzManualModuleSemester(parseInt(e.target.value, 10))}
                           className="w-full p-2 border border-gray-300 rounded text-sm"
@@ -2627,8 +2686,10 @@ export default function BMGradeCalculator() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-600 mb-1">Durchschnitt</label>
+                        <label htmlFor="efz-manual-average" className="block text-xs text-gray-700 mb-1">Durchschnitt</label>
                         <input
+                          id="efz-manual-average"
+                          inputMode="decimal"
                           type="number"
                           step="0.5"
                           min="1"
@@ -2641,21 +2702,25 @@ export default function BMGradeCalculator() {
                       </div>
                       <div className="flex items-end">
                         <button
-                          onClick={addEfzManualModuleAverage}
-                          className="w-full px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 text-sm font-medium"
+                          type="submit"
+                          className="w-full h-[38px] px-4 bg-green-700 text-white rounded-md hover:bg-green-800 text-sm font-medium"
                         >
                           Hinzufügen
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </form>
 
-                  <div className="mb-6 rounded-lg shadow-sm p-6 border-2 bg-amber-50 border-amber-200">
+                  <form
+                    className="mb-6 rounded-xl p-4 sm:p-6 border bg-amber-50/70 border-amber-200"
+                    onSubmit={(e) => { e.preventDefault(); addEfzManualUekAverage(); }}
+                  >
                     <h3 className="text-lg font-semibold text-gray-800 mb-4">Alte üK-Note hinzufügen</h3>
-                    <div className="grid md:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-xs text-gray-600 mb-1">Thema</label>
+                        <label htmlFor="efz-manual-uek-theme" className="block text-xs text-gray-700 mb-1">Thema</label>
                         <input
+                          id="efz-manual-uek-theme"
                           type="text"
                           placeholder="z.B. Linux, Datenbanken"
                           value={efzManualUekTheme}
@@ -2664,8 +2729,10 @@ export default function BMGradeCalculator() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-600 mb-1">Note</label>
+                        <label htmlFor="efz-manual-uek-grade" className="block text-xs text-gray-700 mb-1">Note</label>
                         <input
+                          id="efz-manual-uek-grade"
+                          inputMode="decimal"
                           type="number"
                           step="0.5"
                           min="1"
@@ -2678,19 +2745,19 @@ export default function BMGradeCalculator() {
                       </div>
                       <div className="flex items-end">
                         <button
-                          onClick={addEfzManualUekAverage}
-                          className="w-full px-4 py-2 bg-amber-600 text-white rounded hover:bg-amber-700 text-sm font-medium"
+                          type="submit"
+                          className="w-full h-[38px] px-4 bg-amber-700 text-white rounded-md hover:bg-amber-800 text-sm font-medium"
                         >
                           Hinzufügen
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </form>
 
                   {efzPreviousModules.length > 0 && (
-                    <div className="mb-6 w-full bg-white rounded-xl border border-gray-200 p-4">
-                      <h3 className="text-lg font-semibold text-gray-800 mb-3">Alte Module</h3>
-                      <div className="grid md:grid-cols-2 gap-4">
+                    <section className="mb-8 w-full" aria-labelledby="efz-old-modules-heading">
+                      <h3 id="efz-old-modules-heading" className="text-lg font-semibold text-gray-800 mb-3">Alte Module</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {efzPreviousModules.map(module => {
                           const label = module.name ? `${module.code} - ${module.name}` : module.code;
                           return (
@@ -2701,18 +2768,22 @@ export default function BMGradeCalculator() {
                                 titleActions={
                                   <>
                                     <button
+                                      type="button"
                                       onClick={() => moveModuleToSemester(module.code, currentSemester)}
-                                      className="px-2 py-1.5 bg-amber-100 hover:bg-amber-200 rounded text-amber-700 text-xs font-medium"
+                                      className="h-8 px-2 bg-white border border-gray-200 hover:bg-gray-50 rounded-md text-gray-700 text-xs font-medium"
                                       title="In Aktuell verschieben"
+                                      aria-label={`${module.code} ins aktuelle Semester verschieben`}
                                     >
-                                      Aktuell
+                                      Zu Aktuell
                                     </button>
                                     <button
+                                      type="button"
                                       onClick={() => removeModule(module.code)}
-                                      className="p-1.5 bg-red-100 hover:bg-red-200 rounded text-red-700"
+                                      className="h-8 w-8 inline-flex items-center justify-center bg-white border border-red-200 hover:bg-red-50 rounded-md text-red-700"
                                       title="Modul löschen"
+                                      aria-label={`${module.code} löschen`}
                                     >
-                                      <X className="w-4 h-4" />
+                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                                     </button>
                                   </>
                                 }
@@ -2730,15 +2801,15 @@ export default function BMGradeCalculator() {
                           );
                         })}
                       </div>
-                    </div>
+                    </section>
                   )}
 
                   {previousUekGrades && previousUekGrades.length > 0 && (
-                    <div className="mb-6 w-full bg-white rounded-xl border border-gray-200 p-4">
-                      <h2 className="text-2xl font-bold text-gray-800 mb-4">Alte Zeugnisse (vom Bulletin)</h2>
+                    <section className="mb-8 w-full">
+                      <h3 className="text-lg font-semibold text-gray-800 mb-3">Alte Zeugnisse (vom Bulletin)</h3>
                       <div className="space-y-2">
                         {previousUekGrades.map((uek) => (
-                          <div key={uek.id} className="flex justify-between items-center p-3 bg-amber-50 rounded-lg border border-amber-200">
+                          <div key={uek.id} className="flex justify-between items-center pl-3 pr-1 py-1.5 bg-amber-50/70 rounded-lg border border-amber-200">
                             <div className="flex-1">
                               <p className="font-semibold text-gray-800">{uek.code}: {uek.name}</p>
                               {uek.gradesPerSemester && (
@@ -2750,33 +2821,35 @@ export default function BMGradeCalculator() {
                             <div className="flex items-center gap-3">
                               <span className="text-lg font-bold text-amber-900">{uek.grade?.toFixed(1) || '-'}</span>
                               <button
+                                type="button"
                                 onClick={() => {
                                   setPreviousUekGrades(prev => prev?.filter(g => g.id !== uek.id) || []);
                                 }}
-                                className="text-red-500 hover:text-red-700 p-1"
+                                className="text-red-600 hover:text-red-800 hover:bg-red-50 h-9 w-9 inline-flex items-center justify-center rounded-md"
                                 title="Diesen Eintrag löschen"
+                                aria-label={`${uek.code} löschen`}
                               >
-                                <X className="w-4 h-4" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             </div>
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </section>
                   )}
 
                   {uekGrades && uekGrades.length > 0 && (
-                    <div className="mb-6 w-full bg-white rounded-xl border border-gray-200 p-4">
+                    <section className="mb-6 w-full">
                       <h3 className="text-lg font-semibold text-gray-800 mb-3">Alte üK-Noten</h3>
                       <div className="space-y-2">
                         {uekGrades.map((uek) => (
-                          <div key={uek.id} className="flex justify-between items-center p-3 bg-blue-50 rounded-lg border border-blue-200">
+                          <div key={uek.id} className="flex justify-between items-center pl-3 pr-1 py-1.5 bg-amber-50/70 rounded-lg border border-amber-200">
                             <div className="flex-1">
                               <p className="font-semibold text-gray-800">{uek.name}</p>
-                              {uek.date && <p className="text-xs text-gray-500">{formatSwissDate(uek.date)}</p>}
+                              {uek.date && <p className="text-xs text-gray-600">{formatSwissDate(uek.date)}</p>}
                             </div>
                             <div className="flex items-center gap-3">
-                              <span className="text-lg font-bold text-blue-900">{uek.grade.toFixed(1)}</span>
+                              <span className="text-lg font-bold text-amber-900">{uek.grade.toFixed(1)}</span>
                               <button
                                 onClick={async () => {
                                   if (confirm(`Diese üK-Note (${uek.name} - ${uek.grade}) löschen?`)) {
@@ -2791,38 +2864,39 @@ export default function BMGradeCalculator() {
                                     }
                                   }
                                 }}
-                                className="text-red-500 hover:text-red-700 p-1"
+                                className="text-red-600 hover:text-red-800 hover:bg-red-50 h-9 w-9 inline-flex items-center justify-center rounded-md"
                                 title="Diese üK-Note löschen"
+                                aria-label={`üK-Note ${uek.name || ''} ${uek.grade.toFixed(1)} löschen`}
                               >
-                                <X className="w-4 h-4" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             </div>
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </section>
                   )}
                 </>
               )}
 
               {efzTab === 'final' && (
-                <div className="mb-6 w-full bg-white rounded-xl border border-gray-200 p-4">
-                  <div className="mb-4 p-4 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl">
-                    <div className="grid md:grid-cols-4 gap-4">
+                <div className="mb-6 w-full">
+                  <div className="mb-4 p-4 bg-amber-50/70 border border-amber-200 rounded-xl">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                       <div className="bg-white rounded-lg p-3 text-center border border-amber-100">
-                        <div className="text-xs text-amber-700 mb-1">Berufsschule-Durchschnitt</div>
+                        <div className="text-xs text-amber-800 mb-1">Berufsschule-Durchschnitt</div>
                         <div className="text-2xl font-bold text-amber-900">{modulesAverageAllSemesters?.toFixed(1) || '-'}</div>
                       </div>
                       <div className="bg-white rounded-lg p-3 text-center border border-amber-100">
-                        <div className="text-xs text-amber-700 mb-1">üK-Durchschnitt</div>
+                        <div className="text-xs text-amber-800 mb-1">üK-Durchschnitt</div>
                         <div className="text-2xl font-bold text-amber-900">{uekAverageAllSemesters?.toFixed(1) || '-'}</div>
                       </div>
                       <div className="bg-white rounded-lg p-3 text-center border border-amber-100">
-                        <div className="text-xs text-amber-700 mb-1">Schulteil</div>
+                        <div className="text-xs text-amber-800 mb-1">Schulteil</div>
                         <div className="text-2xl font-bold text-amber-900">{schoolPartAllSemesters?.toFixed(1) || '-'}</div>
                       </div>
                       <div className="bg-white rounded-lg p-3 text-center border border-amber-100">
-                        <div className="text-xs text-amber-700 mb-1">Lehrabschlussnote</div>
+                        <div className="text-xs text-amber-800 mb-1">Lehrabschlussnote</div>
                         <div className="text-2xl font-bold text-amber-900">{finalGradeAllSemesters?.toFixed(1) || '-'}</div>
                       </div>
                     </div>
@@ -2835,9 +2909,11 @@ export default function BMGradeCalculator() {
                     </div>
                     <div className="flex flex-wrap gap-3">
                       <div>
-                        <label className="block text-xs text-gray-600 mb-1">IPA-Note</label>
+                        <label htmlFor="efz-ipa" className="block text-xs text-gray-700 mb-1">IPA-Note</label>
                         <div className="flex items-center gap-2">
                           <input
+                            id="efz-ipa"
+                            inputMode="decimal"
                             type="number"
                             step="0.1"
                             min="1"
@@ -2870,18 +2946,21 @@ export default function BMGradeCalculator() {
                               onClick={async () => {
                                 await clearIpaGrade();
                               }}
-                              className="p-2 rounded bg-red-100 text-red-700 hover:bg-red-200"
+                              className="h-[38px] w-[38px] inline-flex items-center justify-center rounded-md bg-white border border-red-200 text-red-700 hover:bg-red-50"
                               title="IPA-Note löschen"
+                              aria-label="IPA-Note löschen"
                             >
-                              <X className="w-4 h-4" />
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
                             </button>
                           )}
                         </div>
                       </div>
                       {!Number.isFinite(ipaGrade) && (
                         <div>
-                          <label className="block text-xs text-gray-600 mb-1">Ziel Lehrabschluss</label>
+                          <label htmlFor="efz-final-goal" className="block text-xs text-gray-700 mb-1">Ziel Lehrabschluss</label>
                           <input
+                            id="efz-final-goal"
+                            inputMode="decimal"
                             type="number"
                             step="0.1"
                             min="4"
@@ -2939,34 +3018,42 @@ export default function BMGradeCalculator() {
           {mainTab === 'bm' && (
             <div>
               <h2 className="text-2xl font-bold text-gray-800 mb-4">Berufsmaturität (BM)</h2>
-              <div className="flex flex-wrap gap-2 mb-6">
+              <div className="flex flex-wrap gap-2 mb-6" role="group" aria-label="BM-Ansicht">
                 <button
+                  type="button"
                   onClick={() => setBmTab('current')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium ${bmTab === 'current' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'
+                  aria-pressed={bmTab === 'current'}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${bmTab === 'current' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   data-tour="bm-current"
                 >
                   Aktuell
                 </button>
                 <button
+                  type="button"
                   onClick={() => setBmTab('semester-sim')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium ${bmTab === 'semester-sim' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'
+                  aria-pressed={bmTab === 'semester-sim'}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${bmTab === 'semester-sim' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   data-tour="bm-simulation"
                 >
                   Semestersimulation
                 </button>
                 <button
+                  type="button"
                   onClick={() => setBmTab('previous')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium ${bmTab === 'previous' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'
+                  aria-pressed={bmTab === 'previous'}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${bmTab === 'previous' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   data-tour="bm-previous"
                 >
                   Alte Zeugnisse
                 </button>
                 <button
+                  type="button"
                   onClick={() => setBmTab('exam')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium ${bmTab === 'exam' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'
+                  aria-pressed={bmTab === 'exam'}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${bmTab === 'exam' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   data-tour="bm-exam"
                 >
@@ -2982,8 +3069,8 @@ export default function BMGradeCalculator() {
                     title="Promotionsstatus BM1"
                   />
 
-                  <h2 className="text-2xl font-bold text-gray-800 mb-4">Semestersimulation</h2>
-                  <div className="grid md:grid-cols-2 gap-4">
+                  <h3 className="text-xl font-semibold text-gray-800 mb-4">Semestersimulation</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {currentSemesterSubjects.map(subject => {
                       const currentGrades = subjects[subject] || [];
                       const plannedControls = semesterPlans[subject] || [];
@@ -3024,8 +3111,8 @@ export default function BMGradeCalculator() {
                     activeTab={bmTab}
                   />
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-800 mb-4">Aktuelles Semester (S{currentSemester})</h2>
-                    <div className="grid md:grid-cols-2 gap-4">
+                    <h3 className="text-xl font-semibold text-gray-800 mb-4">Aktuelles Semester (S{currentSemester})</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {currentSemesterSubjects.map(subject => {
                         // Use grades from local state (subjects) which contains the details
                         const subjectGrades = (subjects[subject] || []).filter(isCurrentSemesterGrade);
@@ -3063,25 +3150,30 @@ export default function BMGradeCalculator() {
                   />
 
                   {/* Manual entry for old semester grades */}
-                  <div className="mb-6 rounded-lg shadow-sm p-6 border-2 bg-green-50 border-green-200">
+                  <form
+                    className="mb-6 rounded-xl p-4 sm:p-6 border bg-green-50/70 border-green-200"
+                    onSubmit={(e) => { e.preventDefault(); addBmManualSemesterGrade(bmManualSubject, bmManualSemester, bmManualGrade); }}
+                  >
                     <h3 className="text-lg font-semibold text-gray-800 mb-4">Alte Semesternote hinzufügen</h3>
-                    <div className="grid md:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-xs text-gray-600 mb-1">Fach</label>
+                        <label htmlFor="bm-manual-subject" className="block text-xs text-gray-700 mb-1">Fach</label>
                         <select
+                          id="bm-manual-subject"
                           value={bmManualSubject}
                           onChange={(e) => setBmManualSubject(e.target.value)}
                           className="w-full p-2 border border-gray-300 rounded text-sm"
                         >
-                          <option value="">Wähle Fach</option>
+                          <option value="">Fach wählen</option>
                           {allSubjects.map(subject => (
                             <option key={subject} value={subject}>{subject}</option>
                           ))}
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-600 mb-1">Semester</label>
+                        <label htmlFor="bm-manual-semester" className="block text-xs text-gray-700 mb-1">Semester</label>
                         <select
+                          id="bm-manual-semester"
                           value={bmManualSemester}
                           onChange={(e) => setBmManualSemester(parseInt(e.target.value, 10))}
                           className="w-full p-2 border border-gray-300 rounded text-sm"
@@ -3092,8 +3184,10 @@ export default function BMGradeCalculator() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-600 mb-1">Note</label>
+                        <label htmlFor="bm-manual-grade" className="block text-xs text-gray-700 mb-1">Note</label>
                         <input
+                          id="bm-manual-grade"
+                          inputMode="decimal"
                           type="number"
                           step="0.5"
                           min="1"
@@ -3106,24 +3200,24 @@ export default function BMGradeCalculator() {
                       </div>
                       <div className="flex items-end">
                         <button
-                          onClick={() => addBmManualSemesterGrade(bmManualSubject, bmManualSemester, bmManualGrade)}
-                          className="w-full px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 text-sm font-medium"
+                          type="submit"
+                          className="w-full h-[38px] px-4 bg-green-700 text-white rounded-md hover:bg-green-800 text-sm font-medium"
                         >
                           Hinzufügen
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </form>
 
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-800 mb-4">Alte Zeugnisse</h2>
-                    <div className="grid md:grid-cols-2 gap-4">
+                    <h3 className="text-xl font-semibold text-gray-800 mb-4">Alte Zeugnisse</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {allSubjects.map(subject => {
                         const semGrades = semesterGrades[subject] || {};
                         const erfahrungsnote = calculations.getErfahrungsnote(subject);
 
                         return (
-                          <div key={subject} className="border-2 border-purple-200 rounded-lg p-4 bg-gradient-to-r from-purple-50 to-pink-50">
+                          <div key={subject} className="min-w-0 border border-purple-200 rounded-xl p-4 bg-purple-50/70">
                             <h3 className="font-semibold text-gray-800 mb-2">{subject}</h3>
 
                             {Object.keys(semGrades).length > 0 ? (
@@ -3162,23 +3256,25 @@ export default function BMGradeCalculator() {
                                           }
                                         }
                                       }}
-                                      className="text-red-500 hover:text-red-700 p-1 flex-shrink-0"
+                                      type="button"
+                                      className="text-red-600 hover:text-red-800 hover:bg-red-50 h-8 w-8 inline-flex items-center justify-center rounded-md flex-shrink-0"
                                       title="Diese Semesternote löschen"
+                                      aria-label={`S${sem}-Note ${subject} löschen`}
                                     >
-                                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
+                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                                     </button>
                                   </div>
                                 ))}
                               </div>
                             ) : (
-                              <p className="text-gray-500 text-sm mb-3">Kein Semesternote</p>
+                              <p className="text-gray-600 text-sm mb-3">Noch keine Semesternote</p>
                             )}
 
                             {erfahrungsnote && (
                               <div className="border-t border-purple-200 pt-2">
                                 <div className="flex justify-between items-center">
                                   <span className="text-sm font-semibold text-gray-700">Erfahrungsnote:</span>
-                                  <span className="text-lg font-bold text-purple-700">{erfahrungsnote.toFixed(1)}</span>
+                                  <span className="text-lg font-bold text-purple-800">{erfahrungsnote.toFixed(1)}</span>
                                 </div>
                               </div>
                             )}
@@ -3193,17 +3289,19 @@ export default function BMGradeCalculator() {
               {/* Exam Tab */}
               {bmTab === 'exam' && (
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-800 mb-4">Abschlussprüfungen</h2>
+                  <h3 className="text-xl font-semibold text-gray-800 mb-4">Abschlussprüfungen</h3>
 
-                  <div className="mb-6 p-6 bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl shadow-sm">
-                    <div className="flex items-center justify-between mb-4">
+                  <div className="mb-6 p-4 sm:p-6 bg-indigo-50/70 border border-indigo-200 rounded-xl">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4">
                       <div>
                         <h3 className="font-semibold text-blue-900 mb-1">Gesamtdurchschnitt (Maturnote)</h3>
                         <p className="text-xs text-gray-600">Gewichtete Durchschnitte aller Prüfungsfächer. Du kannst auch ein spezifisches Ziel pro Fach definieren.</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-gray-600">Standard-Ziel:</span>
+                        <label htmlFor="bm-maturnote-goal" className="text-xs text-gray-700">Standard-Ziel</label>
                         <input
+                          id="bm-maturnote-goal"
+                          inputMode="decimal"
                           type="number"
                           step="0.1"
                           min="4"
@@ -3231,7 +3329,7 @@ export default function BMGradeCalculator() {
                               console.error('Maturnote goal update failed (but UI will not crash):', err);
                             }
                           }}
-                          className="w-16 p-1 border-2 border-indigo-300 rounded text-sm font-bold text-center"
+                          className="w-16 p-1.5 border border-indigo-300 rounded-md text-sm font-bold text-center bg-white"
                         />
                       </div>
                     </div>
@@ -3253,33 +3351,34 @@ export default function BMGradeCalculator() {
                             </div>
 
                             {hasAverage && (
-                              <div className="flex-1 bg-white/60 p-4 rounded-lg border border-white">
+                              <div className="flex-1 w-full bg-white p-4 rounded-lg border border-indigo-100">
                                 <div className="text-sm font-semibold mb-2 text-gray-800">
                                   Bestehensnormen (BM)
-                                  {!certStatus.hasAllNotes && <span className="text-xs font-normal text-gray-500 ml-2">(Vorläufig - nicht alle Noten vorhanden)</span>}
+                                  {!certStatus.hasAllNotes && <span className="text-xs font-normal text-gray-600 ml-2">(vorläufig – nicht alle Noten vorhanden)</span>}
                                 </div>
                                 <div className="space-y-1 text-sm">
                                   <div className="flex items-center justify-between">
                                     <span className="text-gray-600">Gesamtnote ≥ 4.0:</span>
-                                    <span className={`font-medium ${certStatus.conditions.averageOk ? 'text-green-600' : 'text-red-600'}`}>
-                                      {certStatus.average.toFixed(1)} {certStatus.conditions.averageOk ? '✅' : '❌'}
+                                    <span className={`font-medium ${certStatus.conditions.averageOk ? 'text-green-700' : 'text-red-700'}`}>
+                                      {certStatus.average.toFixed(1)} {certStatus.conditions.averageOk ? <CheckCircle className="inline w-4 h-4 ml-1 align-[-3px]" aria-label="erfüllt" /> : <XCircle className="inline w-4 h-4 ml-1 align-[-3px]" aria-label="nicht erfüllt" />}
                                     </span>
                                   </div>
                                   <div className="flex items-center justify-between">
                                     <span className="text-gray-600">Max. 2 ungenügende Noten:</span>
-                                    <span className={`font-medium ${certStatus.conditions.insufficientOk ? 'text-green-600' : 'text-red-600'}`}>
-                                      {certStatus.insufficientCount} {certStatus.conditions.insufficientOk ? '✅' : '❌'}
+                                    <span className={`font-medium ${certStatus.conditions.insufficientOk ? 'text-green-700' : 'text-red-700'}`}>
+                                      {certStatus.insufficientCount} {certStatus.conditions.insufficientOk ? <CheckCircle className="inline w-4 h-4 ml-1 align-[-3px]" aria-label="erfüllt" /> : <XCircle className="inline w-4 h-4 ml-1 align-[-3px]" aria-label="nicht erfüllt" />}
                                     </span>
                                   </div>
                                   <div className="flex items-center justify-between">
                                     <span className="text-gray-600">Notenabweichung ≤ 2.0:</span>
-                                    <span className={`font-medium ${certStatus.conditions.deficitOk ? 'text-green-600' : 'text-red-600'}`}>
-                                      {certStatus.deficit.toFixed(1)} {certStatus.conditions.deficitOk ? '✅' : '❌'}
+                                    <span className={`font-medium ${certStatus.conditions.deficitOk ? 'text-green-700' : 'text-red-700'}`}>
+                                      {certStatus.deficit.toFixed(1)} {certStatus.conditions.deficitOk ? <CheckCircle className="inline w-4 h-4 ml-1 align-[-3px]" aria-label="erfüllt" /> : <XCircle className="inline w-4 h-4 ml-1 align-[-3px]" aria-label="nicht erfüllt" />}
                                     </span>
                                   </div>
                                 </div>
-                                <div className={`mt-3 p-2 text-center font-bold rounded ${certStatus.isPassed ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                  {certStatus.isPassed ? '🎉 Diplom bestanden!' : '⚠️ Diplom nicht bestanden'}
+                                <div className={`mt-3 p-2 flex items-center justify-center gap-2 font-bold rounded-md ${certStatus.isPassed ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                  {certStatus.isPassed ? <PartyPopper className="w-4 h-4" aria-hidden="true" /> : <AlertTriangle className="w-4 h-4" aria-hidden="true" />}
+                                  {certStatus.isPassed ? 'Diplom bestanden' : 'Diplom nicht bestanden'}
                                 </div>
                               </div>
                             )}
@@ -3289,7 +3388,7 @@ export default function BMGradeCalculator() {
                     </div>
                   </div>
 
-                  <div className="grid md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {[
                       ...BM_SUBJECTS[bmType].grundlagen,
                       ...(BM_SUBJECTS[bmType].schwerpunkt || []),
@@ -3309,9 +3408,10 @@ export default function BMGradeCalculator() {
                       const showExamPlanning = hasFinalInput && !hasDefinitiveExamGrade;
                       const simulatedLabel = isInterdisciplinary ? 'Simulierte IDPA-Projektnote' : 'Simulierte Abschlussprüfungsnote';
                       const definitiveLabel = isInterdisciplinary ? 'Definitive IDPA-Projektnote' : 'Definitive Abschlussprüfungsnote';
+                      const subjectSlug = subject.replace(/[^a-zA-Z0-9]+/g, '-');
 
                       return (
-                        <div key={subject} className="border-2 border-green-200 rounded-lg p-4 bg-gradient-to-r from-green-50 to-emerald-50">
+                        <div key={subject} className="min-w-0 border border-green-200 rounded-xl p-4 bg-green-50/70">
                           <h3 className="font-semibold text-gray-800 mb-3">{subject}</h3>
 
                           <div className="grid grid-cols-2 gap-2 text-sm mb-3">
@@ -3334,16 +3434,19 @@ export default function BMGradeCalculator() {
                           </div>
 
                           {showExamPlanning && requiredExam && requiredExam > 6 && (
-                            <div className="mb-3 p-2 bg-red-100 rounded text-xs text-red-700">
-                              ⚠️ Ziel nicht erreichbar
+                            <div className="mb-3 p-2 bg-red-100 rounded-md text-xs text-red-800 flex items-center gap-1.5" role="status">
+                              <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+                              Ziel nicht erreichbar
                             </div>
                           )}
 
                           {showExamPlanning && (
                             <div className="mb-3 flex items-center justify-between">
                               <div className="flex items-center gap-2">
-                                <span className="text-xs text-gray-700">Ziel:</span>
+                                <label htmlFor={`exam-goal-${subjectSlug}`} className="text-xs text-gray-700">Ziel</label>
                                 <input
+                                  id={`exam-goal-${subjectSlug}`}
+                                  inputMode="decimal"
                                   type="number"
                                   step="0.1"
                                   min="1"
@@ -3370,7 +3473,7 @@ export default function BMGradeCalculator() {
                                       );
                                     }
                                   }}
-                                  className="w-16 p-1 border border-gray-300 rounded text-sm font-semibold text-center"
+                                  className="w-16 p-1.5 border border-gray-300 rounded-md text-sm font-semibold text-center bg-white"
                                 />
                               </div>
                             </div>
@@ -3380,8 +3483,10 @@ export default function BMGradeCalculator() {
                             <div>
                               <div className="grid gap-3 sm:grid-cols-2 mb-3">
                                 <div>
-                                  <label className="block text-xs text-gray-700 mb-1">{simulatedLabel}</label>
+                                  <label htmlFor={`exam-sim-${subjectSlug}`} className="block text-xs text-gray-700 mb-1">{simulatedLabel}</label>
                                   <input
+                                    id={`exam-sim-${subjectSlug}`}
+                                    inputMode="decimal"
                                     type="number"
                                     step="0.1"
                                     min="1"
@@ -3405,16 +3510,18 @@ export default function BMGradeCalculator() {
                                         }
                                       }
                                     }}
-                                    className={`w-full p-2 border rounded ${
+                                    className={`w-full p-2 border rounded-md ${
                                       definitiveExamGrade
-                                        ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
-                                        : 'border-gray-300'
+                                        ? 'bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed'
+                                        : 'border-gray-300 bg-white'
                                     }`}
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-xs text-gray-700 mb-1">{definitiveLabel}</label>
+                                  <label htmlFor={`exam-final-${subjectSlug}`} className="block text-xs text-gray-700 mb-1">{definitiveLabel}</label>
                                   <input
+                                    id={`exam-final-${subjectSlug}`}
+                                    inputMode="decimal"
                                     type="number"
                                     step="0.1"
                                     min="1"
@@ -3438,20 +3545,20 @@ export default function BMGradeCalculator() {
                                         }
                                       }
                                     }}
-                                    className="w-full p-2 border border-gray-300 rounded"
+                                    className="w-full p-2 border border-gray-300 rounded-md bg-white"
                                   />
                                 </div>
                               </div>
                               {definitiveExamGrade && (
-                                <div className="text-xs text-gray-500 italic">
-                                  Simulation deaktiviert (definitive Note gespeichert)
+                                <div className="text-xs text-gray-600 mb-3">
+                                  Simulation deaktiviert – die definitive Note ist gespeichert.
                                 </div>
                               )}
                             </div>
                           )}
 
                           {maturnote && (
-                            <div className="bg-white rounded p-3 text-center">
+                            <div className="bg-white rounded-lg border border-green-100 p-3 text-center">
                               <div className="text-xs text-gray-600 mb-1">Maturnote</div>
                               <div className={`text-2xl font-bold ${maturnote >= 5.5 ? 'text-green-700' :
                                 maturnote >= 4.0 ? 'text-blue-700' :
@@ -3470,24 +3577,22 @@ export default function BMGradeCalculator() {
 
             </div>
           )}
-        </div>
+        </main>
 
-        {/* Footer */}
-        <div className="mt-8">
+        {/* Footer: extra bottom room on phones so the floating help button never covers the links */}
+        <div className="mt-8 pb-16 sm:pb-0">
           <MiniFooter />
         </div>
 
         {/* Floating Help Button to Restart Tour */}
         <button
+          type="button"
           onClick={() => { setRunTour(true); window.scrollTo(0,0); }}
-          className="fixed bottom-6 right-6 w-12 h-12 bg-purple-600 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-purple-700 transition shadow-purple-500/30 z-[9000]"
-          title="Relancer le tutoriel"
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 w-12 h-12 bg-indigo-600 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-indigo-700 transition-colors z-[9000]"
+          title="Tutorial starten"
+          aria-label="Tutorial starten"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinelinejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-            <line x1="12" y1="17" x2="12.01" y2="17"></line>
-          </svg>
+          <CircleHelp className="w-6 h-6" aria-hidden="true" />
         </button>
       </div>
     </div>

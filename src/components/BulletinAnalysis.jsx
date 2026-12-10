@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { Upload, Camera } from 'lucide-react';
 import { formatSwissDate } from '../utils';
 
@@ -11,21 +11,20 @@ export default function BulletinAnalysis({
   onFileUpload,
   activeTab
 }) {
-  const containerRef = useRef(null);
+  const isCurrent = activeTab === 'current';
 
   return (
-    <div 
-      ref={containerRef}
-      className={`rounded-lg shadow-sm p-6 mb-6 border-2 ${activeTab === 'current' ? 'bg-blue-50 border-blue-200' : 'bg-purple-50 border-purple-200'}`}
-      tabIndex={0}
-    > 
+    <section
+      aria-label={isCurrent ? 'SAL scannen' : 'Zeugnis scannen'}
+      className={`rounded-xl p-4 sm:p-6 mb-6 border ${isCurrent ? 'bg-blue-50/70 border-blue-200' : 'bg-purple-50/70 border-purple-200'}`}
+    >
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           {activeTab === 'current' ? (
             <>
               <Camera className="w-5 h-5 text-blue-600" />
               <h3 className="text-lg font-semibold text-gray-800">
-                Scan SAL
+                SAL scannen
               </h3>
             </>
           ) : (
@@ -40,31 +39,31 @@ export default function BulletinAnalysis({
       </div>
 
       <div className="mb-4">
-        <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100">
-          <div className="flex flex-col items-center justify-center pt-5 pb-6 px-4">
+        <label className={`flex flex-col items-center justify-center w-full min-h-[8rem] border-2 border-dashed border-gray-300 rounded-lg bg-white/70 hover:bg-white hover:border-gray-400 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:ring-offset-2 transition-colors ${isAnalyzing ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}>
+          <div className="flex flex-col items-center justify-center py-5 px-4">
               {activeTab === 'current' ? (
                 <>
-                  <Camera className="w-10 h-10 text-gray-400 mb-2" />
+                  <Upload className="w-8 h-8 text-gray-500 mb-2" aria-hidden="true" />
                   <p className="text-sm text-gray-600 text-center">
-                    Nur Bilddateien (JPG, PNG)<br />
-                    <span className="text-xs text-gray-500">Cmd+V / Ctrl+V zum Einfügen</span>
-                    <span className="mt-1 block text-xs text-orange-600">Zu starkes Herauszoomen führt zu Scanfehlern.</span>
+                    <span className="font-medium text-gray-800">Bild auswählen</span> (JPG, PNG)<br />
+                    <span className="text-xs text-gray-600">oder Screenshot mit Cmd+V / Ctrl+V einfügen</span>
+                    <span className="mt-1 block text-xs text-orange-700">Nicht zu stark herauszoomen, sonst wird der Scan ungenau.</span>
                   </p>
                 </>
               ) : (
                 <>
-                  <Camera className="w-10 h-10 text-gray-400 mb-2" />
+                  <Upload className="w-8 h-8 text-gray-500 mb-2" aria-hidden="true" />
                   <p className="text-sm text-gray-600 text-center">
-                    Bilddatei (JPG, PNG) oder PDF<br />
-                    <span className="text-xs text-gray-500">Cmd+V / Ctrl+V zum Einfügen</span>
-                    <span className="mt-1 block text-xs text-orange-600">Zu starkes Herauszoomen führt zu Scanfehlern.</span>
+                    <span className="font-medium text-gray-800">Datei auswählen</span> – Bild (JPG, PNG) oder PDF<br />
+                    <span className="text-xs text-gray-600">oder Screenshot mit Cmd+V / Ctrl+V einfügen</span>
+                    <span className="mt-1 block text-xs text-orange-700">Nicht zu stark herauszoomen, sonst wird der Scan ungenau.</span>
                   </p>
                 </>
               )}
           </div>
             <input
               type="file"
-              className="hidden"
+              className="sr-only"
               accept={activeTab === 'current' ? 'image/*' : 'image/*,application/pdf'}
               onChange={(e) => onFileUpload(e, activeTab)}
               disabled={isAnalyzing}
@@ -72,10 +71,11 @@ export default function BulletinAnalysis({
         </label>
       </div>
 
+      <div role="status" aria-live="polite">
       {isAnalyzing && (
         <div className="flex items-center justify-center p-4 bg-blue-50 rounded-lg">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mr-3"></div>
-          <span className="text-blue-600">Analyse läuft ...</span>
+          <div className="animate-spin rounded-full h-6 w-6 border-2 border-blue-200 border-t-blue-600 mr-3" aria-hidden="true"></div>
+          <span className="text-blue-700">Analyse läuft …</span>
         </div>
       )}
 
@@ -137,7 +137,7 @@ export default function BulletinAnalysis({
           ) : analysisResult.grades ? (
             <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
               <div className="font-semibold text-purple-800 mb-2">
-                ✅ Zeugniss S{analysisResult.semester} analysiert
+                Zeugnis S{analysisResult.semester} analysiert
               </div>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 {Object.entries(analysisResult.grades).map(([subject, grade]) => (
@@ -151,6 +151,7 @@ export default function BulletinAnalysis({
           ) : null}
         </div>
       )}
-    </div>
+      </div>
+    </section>
   );
 }
