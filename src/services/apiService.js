@@ -3,6 +3,7 @@
  */
 
 import { formatSwissDate } from '../utils';
+import { pdfToJpegBase64 } from '../utils/pdf';
 import { supabase } from './supabaseClient';
 
 /**
@@ -54,7 +55,7 @@ const updateRateLimitState = (headers) => {
 const compressImage = async (file) => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    const MAX_DIMENSION = 8000;
+    const MAX_DIMENSION = 2000; // Enough to read a screenshot; larger images use up the free AI quota faster
     const QUALITY = 0.75; // 75% quality for JPG compression
     
     // Log file info for debugging
@@ -197,7 +198,7 @@ const compressImage = async (file) => {
 /**
  * Convertit un fichier en base64 avec optimisations pour images
  * @param {File} file - Fichier à convertir
- * @returns {Promise<string>} Base64 data
+ * @returns {Promise<{base64Data: string, mimeType: string}>} Données et type MIME réel
  */
 const fileToBase64 = async (file) => {
   // Check file size upfront
@@ -206,11 +207,16 @@ const fileToBase64 = async (file) => {
     throw new Error(`Fichier trop volumineux (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum: ${(MAX_FILEREADER_SIZE / 1024 / 1024).toFixed(0)} MB. Merci de compresser le fichier ou de fournir une version plus petite.`);
   }
 
+  if (file.type === 'application/pdf') {
+    return { base64Data: await pdfToJpegBase64(file), mimeType: 'image/jpeg' };
+  }
+
   // For images, use canvas compression to reduce size
   if (file.type && file.type.startsWith('image/')) {
     try {
       console.log(`🖼️ Compressing image: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
-      return await compressImage(file);
+      // compressImage always outputs JPEG, whatever the original format was
+      return { base64Data: await compressImage(file), mimeType: 'image/jpeg' };
     } catch (e) {
       console.warn('Image compression failed, falling back to direct conversion:', e.message);
       // Fall through to direct conversion if compression fails
@@ -218,7 +224,7 @@ const fileToBase64 = async (file) => {
   }
 
   return new Promise((resolve, reject) => {
-    // Direct FileReader conversion (for PDFs, or if compression failed)
+    // Direct FileReader conversion (if compression failed)
     const reader = new FileReader();
     
     // Add timeout protection (20 seconds for PDFs)
@@ -278,7 +284,7 @@ const fileToBase64 = async (file) => {
         if (!base64Part) {
           throw new Error('Impossible d\'extraire les données base64 du fichier.');
         }
-        resolve(base64Part);
+        resolve({ base64Data: base64Part, mimeType: file.type || 'image/jpeg' });
       } catch (e) {
         reject(new Error(`Erreur lors du traitement du fichier: ${e.message}`));
       }
@@ -334,7 +340,7 @@ export const normalizeSubjectName = (name, validSubjects) => {
 
 /**
  * Extrait et parse du JSON depuis un texte brut (gère le markdown ou les commentaires additionnels)
- * @param {string} text - Texte brut de l'API Claude
+ * @param {string} text - Texte brut renvoyé par l'IA
  * @returns {Object} Objet parsé
  */
 const parseCleanJson = (text) => {
@@ -378,7 +384,7 @@ const parseCleanJson = (text) => {
     }
     
     // Si tout échoue, on affiche le texte reçu pour faciliter le debug
-    console.error('[API] Raw text received from Claude that failed parsing:', text);
+    console.error('[API] Raw text received from the AI that failed parsing:', text);
     throw new Error(`Erreur d'analyse des données JSON : ${e.message}`);
   }
 };
@@ -392,9 +398,9 @@ const parseCleanJson = (text) => {
 export const analyzeBulletin = async (file, scanType = 'BULLETIN') => {
   try {
     // Validate file type first
-    const mimeType = file.type || 'image/jpeg';
-    if (!mimeType.startsWith('image/') && mimeType !== 'application/pdf') {
-      throw new Error(`Format de fichier non supporté: ${mimeType}. Acceptés: images (JPG, PNG, WebP) ou PDF.`);
+    const fileType = file.type || 'image/jpeg';
+    if (!fileType.startsWith('image/') && fileType !== 'application/pdf') {
+      throw new Error(`Format de fichier non supporté: ${fileType}. Acceptés: images (JPG, PNG, WebP) ou PDF.`);
     }
 
     // Validate file size before attempting conversion (3MB limit)
@@ -403,7 +409,7 @@ export const analyzeBulletin = async (file, scanType = 'BULLETIN') => {
       throw new Error(`Fichier trop volumineux (${(file.size / 1024 / 1024).toFixed(1)} MB). Maximum: ${(MAX_FILE_SIZE / 1024 / 1024).toFixed(0)} MB. Pour les images, elles seront automatiquement compressées et redimensionnées.`);
     }
 
-    const base64Data = await fileToBase64(file);
+    const { base64Data, mimeType } = await fileToBase64(file);
     
     // Get authentication token
     const { data } = await supabase.auth.getSession();
@@ -448,7 +454,9 @@ export const analyzeBulletin = async (file, scanType = 'BULLETIN') => {
       }
       
       console.error(`❌ API error (${response.status}):`, errorMsg);
-      throw new Error(errorMsg);
+      const error = new Error(errorMsg);
+      if (response.status === 503) error.code = 'SCAN_UNAVAILABLE';
+      throw error;
     }
 
     const data_response = await response.json();
@@ -513,6 +521,7 @@ export const processSALScan = (result, currentSubjects, validSubjects) => {
     
     if (!alreadyExists) {
       if (!newSubjects[canon]) newSubjects[canon] = [];
+      const id = Date.now() + Math.random();
       newSubjects[canon] = [...newSubjects[canon], {
         grade: normalizedGrade,
         weight: normalizedWeight,
@@ -520,9 +529,10 @@ export const processSALScan = (result, currentSubjects, validSubjects) => {
         date: normalizedDate,
         name: control.name || '',
         controlId,
-        id: Date.now() + Math.random()
+        id
       }];
       addedControls.push({
+        id,
         subject: canon,
         grade: normalizedGrade,
         weight: normalizedWeight,

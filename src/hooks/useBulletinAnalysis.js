@@ -68,13 +68,20 @@ export const useBulletinAnalysis = (
               const normalizedDate = control.date ? formatSwissDate(control.date) : null;
 
               console.log('💾 Saving control to Supabase:', { subject: control.subject, grade: normalizedGrade, weight: normalizedWeight, date: normalizedDate });
-              await onAddControl(
+              const saved = await onAddControl(
                 control.subject,
                 normalizedGrade,
                 normalizedWeight,
                 normalizedDate,
                 control.name
               );
+              if (saved?.id) {
+                // Replace the temporary id with the DB id so the grade can be deleted
+                setSubjects(prev => ({
+                  ...prev,
+                  [control.subject]: (prev[control.subject] || []).map(g => (g.id === control.id ? { ...g, id: saved.id } : g))
+                }));
+              }
               console.log('✅ Control saved successfully:', control.subject);
             } catch (err) {
               console.error('❌ Failed to save control to Supabase:', { control: control.subject, error: err.message });
@@ -160,7 +167,9 @@ export const useBulletinAnalysis = (
     } catch (error) {
       console.error('Analysis error:', error);
       setAnalysisResult({
-        error: 'Error analyzing the image. Check the format or try a smaller file.'
+        error: error.code === 'SCAN_UNAVAILABLE'
+          ? 'The scan service is temporarily unavailable. Please try again later.'
+          : 'Error analyzing the image. Check the format or try a smaller file.'
       });
     } finally {
       setIsAnalyzing(false);

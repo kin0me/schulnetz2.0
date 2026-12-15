@@ -1138,7 +1138,11 @@ export default function BMGradeCalculator() {
       });
     } catch (error) {
       console.error('EFZ SAL analysis error:', error);
-      setEfzAnalysisResult({ error: 'Fehler bei der SAL-Analyse.' });
+      setEfzAnalysisResult({
+        error: error.code === 'SCAN_UNAVAILABLE'
+          ? 'Der Scan-Dienst ist vorübergehend nicht verfügbar. Bitte später erneut versuchen.'
+          : 'Fehler bei der SAL-Analyse.'
+      });
     } finally {
       setEfzIsAnalyzing(false);
       e.target.value = '';
@@ -1224,7 +1228,11 @@ export default function BMGradeCalculator() {
       setEfzAnalysisResult({ message, details: addedItems });
     } catch (error) {
       console.error('EFZ bulletin analysis error:', error);
-      setEfzAnalysisResult({ error: 'Fehler bei der Analyse des Berufsschul-Zeugnisses.' });
+      setEfzAnalysisResult({
+        error: error.code === 'SCAN_UNAVAILABLE'
+          ? 'Der Scan-Dienst ist vorübergehend nicht verfügbar. Bitte später erneut versuchen.'
+          : 'Fehler bei der Analyse des Berufsschul-Zeugnisses.'
+      });
     } finally {
       setEfzIsAnalyzing(false);
       e.target.value = '';
@@ -1309,7 +1317,14 @@ export default function BMGradeCalculator() {
     }));
 
     // Save to database
-    await addControlToDatabase(subject, normalizedGrade, normalizedWeight, normalizedDate, normalizedName);
+    const created = await addControlToDatabase(subject, normalizedGrade, normalizedWeight, normalizedDate, normalizedName);
+    if (created?.id) {
+      // Replace temporary id with DB id
+      setSubjects(prev => ({
+        ...prev,
+        [subject]: (prev[subject] || []).map(g => (g.id === newGrade.id ? { ...g, id: created.id } : g))
+      }));
+    }
   };
 
   const removeGrade = async (subject, gradeId) => {
@@ -1342,7 +1357,13 @@ export default function BMGradeCalculator() {
     // Save to database
     if (user && database.userId) {
       try {
-        await database.addSemesterPlan(subject, currentSemester, grade, weight);
+        const created = await database.addSemesterPlan(subject, currentSemester, grade, weight);
+        if (created?.id) {
+          setSemesterPlans(prev => ({
+            ...prev,
+            [subject]: (prev[subject] || []).map(p => (p.id === plan.id ? { ...p, id: created.id } : p))
+          }));
+        }
       } catch (err) {
         console.error('Error saving plan to database:', err);
       }
@@ -1548,7 +1569,7 @@ export default function BMGradeCalculator() {
     }));
   };
 
-  const addUekGrade = (_subject, grade, _weight, date = null, name = null) => {
+  const addUekGrade = async (_subject, grade, _weight, date = null, name = null) => {
     const normalizedGrade = clampGrade(grade);
     const normalizedDate = date ? formatSwissDate(date) : '';
     const normalizedName = name ? name.trim() : null;
@@ -1568,7 +1589,7 @@ export default function BMGradeCalculator() {
     if (isDuplicate) return;
 
     const newGrade = {
-      id: Date.now(),
+      id: Date.now() + Math.random(),
       grade: normalizedGrade,
       weight: 1,
       displayWeight: '1',
@@ -1582,7 +1603,10 @@ export default function BMGradeCalculator() {
     try {
       if (user && database.userId && database.addEfzUekGrade) {
         const sqlDate = date ? swissDateToSQL(date) : null;
-        database.addEfzUekGrade({ grade: normalizedGrade, name: normalizedName, date: sqlDate });
+        const created = await database.addEfzUekGrade({ grade: normalizedGrade, name: normalizedName, date: sqlDate });
+        if (created?.id) {
+          setUekGrades(prev => (prev || []).map(g => (g.id === newGrade.id ? { ...g, id: created.id } : g)));
+        }
       }
     } catch (err) {
       console.warn('Error saving ueK grade to EFZ DB:', err.message || err);
@@ -1796,7 +1820,10 @@ export default function BMGradeCalculator() {
 
     if (user && database.userId && database.addEfzUekGrade) {
       try {
-        await database.addEfzUekGrade({ grade: normalizedAverage, name: themeName, date: null });
+        const created = await database.addEfzUekGrade({ grade: normalizedAverage, name: themeName, date: null });
+        if (created?.id) {
+          setUekGrades(prev => (prev || []).map(g => (g.id === newGrade.id ? { ...g, id: created.id } : g)));
+        }
       } catch (err) {
         console.warn('Error saving manual üK average to EFZ DB:', err.message || err);
       }

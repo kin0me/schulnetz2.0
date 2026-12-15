@@ -6,7 +6,7 @@
 ## Features
 - **Grade tracking** for BM subjects and EFZ modules, including ÜK and IPA components.
 - **Real‑time simulations** of future grades and required exam scores.
-- **AI document scanner** that extracts grades from report cards and SAL screenshots using Anthropic Claude.
+- **AI document scanner** that extracts grades from report cards and SAL screenshots using Cloudflare Workers AI.
 - **Responsive UI** built with React 18, Vite and Tailwind CSS – works on desktop and mobile.
 - **Secure Supabase backend** with Row‑Level Security policies.
 - **Export & import** of grade data via CSV/JSON.
@@ -15,7 +15,7 @@
 ## Prerequisites
 - **Node.js** ≥ 20
 - A **Supabase** account (free tier is sufficient for development)
-- (Optional) **Claude API key** for document scanning – set on the server side only.
+- (Optional) **Cloudflare account ID and Workers AI token** for document scanning – set on the server side only.
 
 ## Installation
 ```bash
@@ -31,7 +31,8 @@ cp .env.example .env
 # Edit .env and set:
 #   VITE_SUPABASE_URL=your‑supabase‑url
 #   VITE_SUPABASE_ANON_KEY=your‑public‑anon‑key
-#   (Server‑only) CLAUDE_API_KEY=your‑anthropic‑key
+#   (Server‑only) CLOUDFLARE_ACCOUNT_ID=your‑account‑id
+#   (Server‑only) CLOUDFLARE_API_TOKEN=your‑workers‑ai‑token
 
 # 4️⃣ Start the development server
 npm run dev
@@ -44,7 +45,7 @@ Open **http://localhost:5173** in your browser.
   ```bash
   supabase db push
   ```
-- **AI scanning**: Deploy the `api/scan.js` serverless function (Vercel, Netlify, Railway, …) and add `CLAUDE_API_KEY` as a secret.
+- **AI scanning**: Deploy the `api/scan.js` serverless function (Vercel, Netlify, Railway, …) and add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as secrets.
 
 ## Running the Application
 | Command | Description |
@@ -69,7 +70,7 @@ Open **http://localhost:5173** in your browser.
 ### Scanning Documents
 1. Navigate to **Document Scanner**.
 2. Upload a JPEG/PNG/PDF of a report card or SAL screenshot.
-3. The backend forwards the image to Claude; extracted grades appear for review.
+3. The backend forwards the image to Workers AI; extracted grades appear for review.
 4. Confirm the results – they are automatically persisted.
 
 ## Advanced Usage
@@ -101,7 +102,7 @@ npm run build
 ```
 ### Serverless API
 - Deploy `api/scan.js` as a Vercel Function or Netlify Serverless Function.
-- Set environment variables (`CLAUDE_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) in the hosting dashboard.
+- Set environment variables (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`) in the hosting dashboard.
 ### Supabase
 - Apply migrations in production with `supabase db push`.
 - Review RLS policies after schema changes.

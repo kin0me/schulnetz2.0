@@ -1,6 +1,6 @@
 /**
  * Vercel Function: /api/scan
- * Serverless handler for document scanning via Claude API
+ * Serverless handler for document scanning via Cloudflare Workers AI
  * Handles: SAL screenshots, bulletin PDFs, EFZ module scans
  */
 /* global process */
@@ -13,7 +13,12 @@ import { createClient } from '@supabase/supabase-js';
 
 const MAX_BASE64_SIZE = 5 * 1024 * 1024; // 5MB limit
 const VALID_SCAN_TYPES = ['SAL', 'BULLETIN', 'EFZ_SAL', 'EFZ_BULLETIN'];
-const SUPPORTED_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const SUPPORTED_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+// Free up to 10,000 neurons per day for the whole Cloudflare account; beyond
+// that, requests fail (no charge) on the Workers Free plan.
+// The model reads images only: the frontend converts PDFs to JPEG.
+const AI_MODEL = process.env.CLOUDFLARE_AI_MODEL || '@cf/qwen/qwen3.8-27b';
 
 // Whitelist allowed origins
 const ALLOWED_ORIGINS = [
@@ -31,7 +36,7 @@ const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
 // ============================================================================
-// PROMPTS - Claude instructions
+// PROMPTS - Model instructions
 // ============================================================================
 
 const BULLETIN_PROMPT = `You are analyzing a Swiss school report (Berufsmaturität). Extract all semester grades.
@@ -253,43 +258,48 @@ function getPromptForScanType(scanType) {
   }
 }
 
-function buildContentArray(base64Data, mediaType, prompt) {
-  const textContent = {
-    type: "text",
-    text: prompt
-  };
-
-  if (mediaType === 'application/pdf') {
-    console.log("[IA] Detected PDF - using document parsing");
-    return [
-      textContent,
-      {
-        type: "document",
-        source: {
-          type: "base64",
-          media_type: "application/pdf",
-          data: base64Data
-        }
+const SAL_SCHEMA = {
+  type: 'object',
+  properties: {
+    controls: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          subject: { type: 'string' },
+          moduleName: { type: 'string' },
+          date: { type: 'string' },
+          name: { type: 'string' },
+          grade: { type: 'number' },
+          weight: { type: 'number' }
+        },
+        required: ['subject', 'grade']
       }
-    ];
+    },
+    error: { type: 'string' }
   }
+};
 
-  if (!SUPPORTED_MEDIA_TYPES.includes(mediaType)) {
-    throw new Error(`Unsupported media type: ${mediaType}. Use JPG, PNG, WebP, or PDF.`);
-  }
-
-  console.log(`[IA] Detected image - media type: ${mediaType}`);
-  return [
-    textContent,
-    {
-      type: "image",
-      source: {
-        type: "base64",
-        media_type: mediaType,
-        data: base64Data
+const BULLETIN_SCHEMA = {
+  type: 'object',
+  properties: {
+    semesters: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          semester: { type: 'integer' },
+          grades: { type: 'object', additionalProperties: { type: 'number' } }
+        },
+        required: ['semester', 'grades']
       }
-    }
-  ];
+    },
+    error: { type: 'string' }
+  }
+};
+
+function getSchemaForScanType(scanType) {
+  return scanType === 'SAL' || scanType === 'EFZ_SAL' ? SAL_SCHEMA : BULLETIN_SCHEMA;
 }
 
 function parseDataUri(dataUri) {
@@ -303,44 +313,62 @@ function parseDataUri(dataUri) {
   };
 }
 
-async function analyzeDocumentWithClaude(base64Data, mediaType, scanType, apiKey) {
-  if (!apiKey) {
-    throw new Error("Missing Anthropic API key");
-  }
+async function analyzeDocument(base64Data, mediaType, scanType, { accountId, apiToken }) {
+  console.log(`[IA] Analyzing document: ${scanType} (${mediaType}) with ${AI_MODEL}`);
 
-  console.log(`[IA] Analyzing document: ${scanType} (${mediaType})`);
-
-  const prompt = getPromptForScanType(scanType);
-  const contentArray = buildContentArray(base64Data, mediaType, prompt);
-
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json"
-    },
-    body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 2048,
-      messages: [
-        {
-          role: "user",
-          content: contentArray
-        }
-      ]
-    })
-  });
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`,
+    {
+      method: "POST",
+      headers: {
+        "authorization": `Bearer ${apiToken}`,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        max_completion_tokens: 4096,
+        temperature: 0,
+        // Plain extraction: reasoning would only burn the free quota
+        chat_template_kwargs: { enable_thinking: false },
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "scan_result", schema: getSchemaForScanType(scanType) }
+        },
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "image_url", image_url: { url: `data:${mediaType};base64,${base64Data}` } },
+              { type: "text", text: getPromptForScanType(scanType) }
+            ]
+          }
+        ]
+      })
+    }
+  );
 
   if (!response.ok) {
     const errorText = await response.text();
-    console.error(`[IA] Claude API error: ${response.status}`, errorText);
-    throw new Error(`Claude API error: ${response.status}`);
+    console.error(`[IA] Workers AI error: ${response.status}`, errorText);
+    const error = new Error(`Workers AI error: ${response.status}`);
+    // Account, model or capacity problems (including the daily free quota,
+    // reported as a 429): the user's document is not at fault.
+    error.serviceUnavailable = [401, 402, 403, 404, 408, 410, 429].includes(response.status)
+      || response.status >= 500;
+    throw error;
   }
 
   const data = await response.json();
-  console.log("[IA] Claude response received successfully");
-  return data;
+  const choice = data.choices?.[0];
+  const text = choice?.message?.content;
+
+  if (choice?.finish_reason !== 'stop' || !text) {
+    throw new Error(`Workers AI returned no usable result: ${choice?.finish_reason || 'empty response'}`);
+  }
+
+  console.log("[IA] Workers AI response received successfully");
+  // Response shape expected by src/services/apiService.js
+  return { content: [{ type: "text", text }] };
 }
 
 // ============================================================================
@@ -514,13 +542,14 @@ export default async function handler(req, res) {
     if (!SUPPORTED_MEDIA_TYPES.includes(mediaType)) {
       console.warn(`[Validation] Unsupported media type: ${mediaType}`);
       return res.status(400).json({
-        error: 'Unsupported media type. Use JPG, PNG, WebP, or PDF.'
+        error: 'Unsupported media type. Use JPG, PNG, or WebP.'
       });
     }
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) {
-      console.error('Missing Anthropic API key');
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+    if (!accountId || !apiToken) {
+      console.error('Missing CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN');
       return res.status(500).json({ error: 'Server configuration error' });
     }
 
@@ -556,18 +585,21 @@ export default async function handler(req, res) {
     // ========== PROCESSING ==========
     console.log(`📸 Media type: ${mediaType}, size: ${base64Data.length} bytes`);
 
-    const claudeResponse = await analyzeDocumentWithClaude(
+    const result = await analyzeDocument(
       base64Data,
       mediaType,
       scanType,
-      apiKey
+      { accountId, apiToken }
     );
 
-    res.json(claudeResponse);
+    res.json(result);
 
   } catch (error) {
     // Log details server-side only; never expose internal messages.
     console.error('❌ /api/scan error:', error);
+    if (error.serviceUnavailable) {
+      return res.status(503).json({ error: 'Scan temporarily unavailable, please retry later' });
+    }
     res.status(500).json({ error: 'Document analysis failed' });
   }
 }

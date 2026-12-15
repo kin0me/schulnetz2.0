@@ -42,7 +42,7 @@ Le front‑end utilise **React + Vite** et s’appuie sur **Supabase** (auth
 - **Frontend** : React 18, Vite, Tailwind CSS, lucide‑react, recharts
 - **Infrastructure** : Supabase (PostgreSQL, Auth, Storage, Row‑Level‑Security)
 - **Backend (optionnel)** : Node.js 20 (ESM) – API serverless (`api/`, `backend/`)
-- **IA** : Anthropic Claude (OCR / extraction)
+- **IA** : Cloudflare Workers AI (OCR / extraction)
 - **Gestion de paquets** : npm ≥ 7, `package.json` liste toutes les dépendances et leurs versions.
 
 ---
@@ -80,7 +80,7 @@ schulnetz2.0/
 |------|----------------|
 | **Frontend** | Collecte des contrôles, calculs (moyennes, simulations), affichage, interactions utilisateur. |
 | **Supabase** | Persistance des utilisateurs, préférences, notes finales, exécution des migrations et policies RLS. |
-| **API `api/scan.js`** | Reçoit images/PDF, lance le pipeline OCR + Claude, retourne les contrôles extraits. |
+| **API `api/scan.js`** | Reçoit une image, lance le pipeline OCR + Workers AI, retourne les contrôles extraits. |
 | **Backend (optionnel)** | Logique sécurisée, création de fonctions edge, proxy vers services IA si nécessaire. |
 
 ---
@@ -93,7 +93,8 @@ VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY   # jamais de service_role côté cl
 # Variables serveur (utilisées uniquement dans `api/` ou `backend/`)
 SUPABASE_URL=YOUR_SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY   # never committed
-CLAUDE_API_KEY=YOUR_ANTHROPIC_CLAUDE_KEY            # server‑only
+CLOUDFLARE_ACCOUNT_ID=YOUR_CLOUDFLARE_ACCOUNT_ID    # server‑only
+CLOUDFLARE_API_TOKEN=YOUR_WORKERS_AI_TOKEN          # server‑only
 ```
 > **Sécurité** : ne jamais committer les clés privées. Utilisez les secrets du service de déploiement.
 
@@ -140,7 +141,7 @@ L’application se trouve sur `http://localhost:5173`.
 ---
 
 ## API & endpoints clés
-- `POST /api/scan` : accepte un `data-uri` d’image/PDF, renvoie les contrôles extraits via Claude.
+- `POST /api/scan` : accepte un `data-uri` d’image (JPG, PNG, WebP), renvoie les contrôles extraits via Workers AI.
 - Future endpoints (`/api/grades`, `/api/users`) seront documentés ici.
 - **Sécurité** : JWT Supabase requis, rate‑limiting intégré.
 
@@ -178,13 +179,13 @@ Les fonctions sont centralisées dans **`src/services/calculationService.js`**. 
 `api/scan.js` implémente le pipeline suivant :
 1. Vérifie le JWT Supabase et le taux de requêtes.
 2. Décodage du *data‑uri* (`base64` → Buffer).
-3. Construction du payload Claude (`/v1/messages`).
+3. Construction du payload Workers AI (`/ai/v1/chat/completions`, modèle `@cf/qwen/qwen3.8-27b`, surchargeable via `CLOUDFLARE_AI_MODEL` ; images uniquement, les PDF sont convertis en JPEG par `src/utils/pdf.js`).
 4. Envoi via `fetch`, traitement de la réponse JSON.
 5. Normalisation des contrôles extraits : `{subject, date, grade, type}`.
 6. Retour au front sous forme de tableau JSON.
 **Bonnes pratiques** :
 - Valider manuellement les nouvelles formes de bulletins.
-- Surveiller le quota Claude.
+- Surveiller le quota Workers AI (10 000 neurones gratuits par jour).
 - Mock‑er les réponses dans les tests unitaires (`nock` ou `msw`).
 
 ---
@@ -204,7 +205,7 @@ npm run build   # génère ./dist
 ```
 ### API serverless
 - Déployer `api/scan.js` sur Vercel Functions, Netlify Functions, Railway, etc.
-- Configurer les variables d’environnement (`CLAUDE_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`).
+- Configurer les variables d’environnement (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`).
 ### Supabase
 - `supabase db push` en prod.
 - Auditer les policies RLS après chaque migration.
@@ -291,7 +292,7 @@ Le front‑end utilise **React + Vite** et s’appuie sur **Supabase** (auth
 - **Frontend** : React 18, Vite, Tailwind CSS, lucide‑react, recharts
 - **Infrastructure** : Supabase (PostgreSQL, Auth, Storage, Row‑Level‑Security)
 - **Backend (optionnel)** : Node.js 20 (ESM) – API serverless (`api/`, `backend/`)
-- **IA** : Anthropic Claude (OCR / extraction)
+- **IA** : Cloudflare Workers AI (OCR / extraction)
 - **Gestion de paquets** : npm ≥ 7, `package.json` liste toutes les dépendances et leurs versions.
 
 ---
@@ -329,7 +330,7 @@ schulnetz2.0/
 |------|----------------|
 | **Frontend** | Collecte des contrôles, calculs (moyennes, simulations), affichage, interactions utilisateur. |
 | **Supabase** | Persistance des utilisateurs, préférences, notes finales, exécution des migrations et policies RLS. |
-| **API `api/scan.js`** | Reçoit images/PDF, lance le pipeline OCR + Claude, retourne les contrôles extraits. |
+| **API `api/scan.js`** | Reçoit une image, lance le pipeline OCR + Workers AI, retourne les contrôles extraits. |
 | **Backend (optionnel)** | Logique sécurisée, création de fonctions edge, proxy vers services IA si nécessaire. |
 
 ---
@@ -342,7 +343,8 @@ VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY   # jamais de service_role côté cl
 # Variables serveur (utilisées uniquement dans `api/` ou `backend/`)
 SUPABASE_URL=YOUR_SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY   # never committed
-CLAUDE_API_KEY=YOUR_ANTHROPIC_CLAUDE_KEY            # server‑only
+CLOUDFLARE_ACCOUNT_ID=YOUR_CLOUDFLARE_ACCOUNT_ID    # server‑only
+CLOUDFLARE_API_TOKEN=YOUR_WORKERS_AI_TOKEN          # server‑only
 ```
 > **Sécurité** : ne jamais committer les clés privées. Utilisez les secrets du service de déploiement (Vercel, Netlify, Railway, etc.).
 
@@ -415,12 +417,12 @@ Les fonctions principales résident dans `src/services/calculationService.js` et
 Le pipeline `api/scan.js` effectue :
 1. Validation d’authentification et du rate‑limit.
 2. Décodage du *data‑uri* (image / PDF).
-3. Construction d’un payload Claude (`/v1/messages`).
+3. Construction d’un payload Workers AI (`/ai/v1/chat/completions`, modèle `@cf/qwen/qwen3.8-27b`, surchargeable via `CLOUDFLARE_AI_MODEL` ; images uniquement, les PDF sont convertis en JPEG par `src/utils/pdf.js`).
 4. Retour des contrôles extraits (matière, date, note, type).
 **Bonnes pratiques** :
 - Validez manuellement les extractions lors de l’ajout de nouveaux formats de bulletins.
-- Surveillez le quota Claude (limite d’appels, coûts).
-- Ajoutez des tests d’intégration qui mockent la réponse Claude.
+- Surveillez le quota Workers AI (10 000 neurones gratuits par jour) (limite d’appels, coûts).
+- Ajoutez des tests d’intégration qui mockent la réponse Workers AI.
 
 ---
 
@@ -435,7 +437,7 @@ Le pipeline `api/scan.js` effectue :
 
 ## Déploiement
 - **Frontend** : Vercel ou Netlify (déploiement via `npm run build`).
-- **Backend/API** : déployer `api/` comme functions serverless (Vercel, Netlify Functions, Railway, Render). Configurez les variables d’environnement serveur (`CLAUDE_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`).
+- **Backend/API** : déployer `api/` comme functions serverless (Vercel, Netlify Functions, Railway, Render). Configurez les variables d’environnement serveur (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`).
 - **Supabase** : appliquer les migrations via le CLI CI (`supabase db push`).
 
 ---
