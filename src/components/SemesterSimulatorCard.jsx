@@ -148,7 +148,7 @@ export default function SemesterSimulatorCard({
         <form onSubmit={handleAdd} className="flex gap-2 mb-2">
           <input
             type="number"
-            step="0.5"
+            step="any"
             min="1"
             max="6"
             inputMode="decimal"
