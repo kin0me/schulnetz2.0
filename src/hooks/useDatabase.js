@@ -201,6 +201,7 @@ export function useDatabase(user) {
     } catch (err) {
       setError(err.message);
       console.error('Error adding grade:', err);
+      throw err; // Callers must know the grade was not saved
     } finally {
       setLoading(false);
     }

@@ -436,7 +436,7 @@ export default function BMGradeCalculator() {
               grade: parseFloat(g.grade),
               weight: weight,
               displayWeight: displayWeight,
-              date: g.control_date ? sqlDateToSwiss(g.control_date) : '',
+              date: g.date ? sqlDateToSwiss(g.date) : '',
               name: g.control_name,
               semester: g.semester_number ?? null
             });
@@ -770,7 +770,7 @@ export default function BMGradeCalculator() {
         normalizedGrade,
         normalizedWeight,
         currentSemester,
-        name,
+        name || null,
         sqlDate
       );
       console.log('✅ Grade saved to DB successfully:', result);
@@ -1317,7 +1317,12 @@ export default function BMGradeCalculator() {
     }));
 
     // Save to database
-    const created = await addControlToDatabase(subject, normalizedGrade, normalizedWeight, normalizedDate, normalizedName);
+    let created = null;
+    try {
+      created = await addControlToDatabase(subject, normalizedGrade, normalizedWeight, normalizedDate, normalizedName);
+    } catch {
+      return; // Already logged; the grade stays local
+    }
     if (created?.id) {
       // Replace temporary id with DB id
       setSubjects(prev => ({

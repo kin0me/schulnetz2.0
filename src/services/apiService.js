@@ -480,11 +480,13 @@ export const analyzeBulletin = async (file, scanType = 'BULLETIN') => {
  * @param {Object} result - Résultat de l'API
  * @param {Object} currentSubjects - Matières actuelles
  * @param {Set} validSubjects - Set des matières valides
- * @returns {Object} {updatedSubjects, addedControls}
+ * @returns {Object} {updatedSubjects, addedControls, conflicts} - conflicts : contrôles ignorés
+ *   car un contrôle de même date et même nom existe avec une autre note
  */
 export const processSALScan = (result, currentSubjects, validSubjects) => {
   const newSubjects = { ...currentSubjects };
   const addedControls = [];
+  const conflicts = [];
 
   const normalizeNumber = (value) => {
     if (value === null || value === undefined || value === '') return null;
@@ -494,7 +496,7 @@ export const processSALScan = (result, currentSubjects, validSubjects) => {
   };
 
   if (!result.controls) {
-    return { updatedSubjects: newSubjects, addedControls };
+    return { updatedSubjects: newSubjects, addedControls, conflicts };
   }
 
   result.controls.forEach((control) => {
@@ -519,7 +521,15 @@ export const processSALScan = (result, currentSubjects, validSubjects) => {
       (formatSwissDate(g.date) === normalizedDate && Math.abs(g.grade - normalizedGrade) < 0.01)
     );
     
-    if (!alreadyExists) {
+    // The database allows only one control per subject, date and name
+    const name = (control.name || '').trim();
+    const hasConflict = !alreadyExists && normalizedDate && name && existingGrades.some(g =>
+      formatSwissDate(g.date) === normalizedDate && (g.name || '').trim() === name
+    );
+
+    if (hasConflict) {
+      conflicts.push({ subject: canon, grade: normalizedGrade, date: normalizedDate, name });
+    } else if (!alreadyExists) {
       if (!newSubjects[canon]) newSubjects[canon] = [];
       const id = Date.now() + Math.random();
       newSubjects[canon] = [...newSubjects[canon], {
@@ -527,7 +537,7 @@ export const processSALScan = (result, currentSubjects, validSubjects) => {
         weight: normalizedWeight,
         displayWeight: normalizedWeight.toString(),
         date: normalizedDate,
-        name: control.name || '',
+        name,
         controlId,
         id
       }];
@@ -537,12 +547,12 @@ export const processSALScan = (result, currentSubjects, validSubjects) => {
         grade: normalizedGrade,
         weight: normalizedWeight,
         date: normalizedDate,
-        name: control.name || ''
+        name
       });
     }
   });
 
-  return { updatedSubjects: newSubjects, addedControls };
+  return { updatedSubjects: newSubjects, addedControls, conflicts };
 };
 
 /**
