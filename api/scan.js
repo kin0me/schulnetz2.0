@@ -62,8 +62,8 @@ const SAL_PROMPT = `You are analyzing a SAL screenshot (list of assessments/Lern
 OUTPUT FORMAT (ONLY valid JSON, no text before or after):
 {
   "controls": [
-    {"subject": "Deutsch", "date": "2025-01-15", "name": "Test", "grade": 4.5},
-    {"subject": "Mathematik", "date": "2025-01-10", "name": "Quiz", "grade": 5.0}
+    {"subject": "Deutsch", "date": "2025-01-15", "name": "Test", "grade": 4.5, "weight": 1},
+    {"subject": "Mathematik", "date": "2025-01-10", "name": "Quiz", "grade": 5.0, "weight": 0.5}
   ]
 }
 
@@ -73,6 +73,7 @@ RULES:
 - date: extract as YYYY-MM-DD (or DD.MM.YYYY if YYYY-MM-DD not possible)
 - grade: numeric value (6.0, 5.5, 4.0, etc)
 - NEVER round grades. Return exactly the numeric grade visible in the screenshot.
+- weight: always include it. Read it from a column or label such as "Gewichtung", "Gewicht", "Faktor", "Koeffizient", "Anteil" or "Wertung". Convert fractions and percentages to a decimal number ("1/2" = 0.5, "50%" = 0.5, "200%" = 2). If no weight is visible for a row, use 1.
 - If more than 10 assessments are visible, return {"error": "too many grades visible"}.
 - If no data: {"error": "no assessments found"}
 `;
@@ -273,7 +274,7 @@ const SAL_SCHEMA = {
           grade: { type: 'number' },
           weight: { type: 'number' }
         },
-        required: ['subject', 'grade']
+        required: ['subject', 'grade', 'weight']
       }
     },
     error: { type: 'string' }
