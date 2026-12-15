@@ -19,7 +19,7 @@ export default function GradeCard({
   hideWeightInput = false,
   containerClassName = '',
   titleActions = null,
-  gradeStep = '0.5',
+  gradeStep = 'any',
   gradeDecimals = 1
 }) {
   const [newGrade, setNewGrade] = useState('');
