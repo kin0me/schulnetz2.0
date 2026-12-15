@@ -52,6 +52,7 @@ OUTPUT FORMAT (ONLY valid JSON, no text before or after):
 RULES:
 - Use ONLY these subject names: Deutsch, Englisch, Französisch, Mathematik, Naturwissenschaften, Finanz- und Rechnungswesen, Wirtschaft und Recht, Geschichte und Politik, Interdisziplinäres Arbeiten in den Fächern
 - grades are numeric (4.5, 5.0, etc)
+- Empty or "-" cell: leave that subject out of the semester. NEVER guess a grade.
 - NEVER round grades. Return exactly the numeric grade visible in the document.
 - If more than 10 grades are visible, return {"error": "too many grades visible"}.
 - If no data found: {"error": "no grades found"}
@@ -63,7 +64,8 @@ OUTPUT FORMAT (ONLY valid JSON, no text before or after):
 {
   "controls": [
     {"subject": "Deutsch", "date": "2025-01-15", "name": "Test", "grade": 4.5, "weight": 1},
-    {"subject": "Mathematik", "date": "2025-01-10", "name": "Quiz", "grade": 5.0, "weight": 0.5}
+    {"subject": "Mathematik", "date": "2025-01-10", "name": "Quiz", "grade": 5.0, "weight": 0.5},
+    {"subject": "Englisch", "date": "2025-02-03", "name": "Announced test, not graded yet", "grade": null, "weight": 2}
   ]
 }
 
@@ -71,10 +73,11 @@ RULES:
 - EXTRACT EVERY row/line you see (don't filter)
 - subject: deduce from column header or name. Use canonical names: Deutsch, Englisch, Französisch, Mathematik, Naturwissenschaften, Finanz- und Rechnungswesen, Wirtschaft und Recht, Geschichte und Politik, Interdisziplinäres Arbeiten in den Fächern
 - date: extract as YYYY-MM-DD (or DD.MM.YYYY if YYYY-MM-DD not possible)
-- grade: numeric value (6.0, 5.5, 4.0, etc)
+- grade: numeric value (6.0, 5.5, 4.0, etc) from the grade column ("Bewertung", "Note")
+- ANNOUNCED ASSESSMENTS: many rows are upcoming or not yet graded, with an empty grade cell or "-". For those rows return "grade": null. NEVER guess a grade and NEVER copy the weight or any other number into "grade".
 - NEVER round grades. Return exactly the numeric grade visible in the screenshot.
 - weight: always include it. Read it from a column or label such as "Gewichtung", "Gewicht", "Faktor", "Koeffizient", "Anteil" or "Wertung". Convert fractions and percentages to a decimal number ("1/2" = 0.5, "50%" = 0.5, "200%" = 2). If no weight is visible for a row, use 1.
-- If more than 10 assessments are visible, return {"error": "too many grades visible"}.
+- If more than 10 graded assessments are visible, return {"error": "too many grades visible"}.
 - If no data: {"error": "no assessments found"}
 `;
 
@@ -119,9 +122,10 @@ CRITICAL RULES:
    - If date unclear, use best guess or omit
 
 5. GRADE:
-   - REQUIRED - must be numeric (4.5, 5.0, 6.0, etc.)
+   - Must be numeric (4.5, 5.0, 6.0, etc.), or null if the row has no grade
    - Valid range: 1.0 to 6.0 for Swiss system
-   - If value is not numeric or unclear, SKIP this row entirely
+   - If value is not numeric or unclear, use null
+   - ANNOUNCED ASSESSMENTS: many rows are upcoming or not yet graded, with an empty grade cell or "-". For those rows return "grade": null. NEVER guess a grade and NEVER copy the weight or any other number into "grade".
    - NEVER round grades. Return exactly the numeric grade visible in the screenshot.
 
 6. WEIGHT:
@@ -271,7 +275,7 @@ const SAL_SCHEMA = {
           moduleName: { type: 'string' },
           date: { type: 'string' },
           name: { type: 'string' },
-          grade: { type: 'number' },
+          grade: { type: ['number', 'null'], description: 'null if the assessment has no visible grade yet' },
           weight: { type: 'number' }
         },
         required: ['subject', 'grade', 'weight']
@@ -290,7 +294,7 @@ const BULLETIN_SCHEMA = {
         type: 'object',
         properties: {
           semester: { type: 'integer' },
-          grades: { type: 'object', additionalProperties: { type: 'number' } }
+          grades: { type: 'object', additionalProperties: { type: ['number', 'null'] } }
         },
         required: ['semester', 'grades']
       }
@@ -301,6 +305,43 @@ const BULLETIN_SCHEMA = {
 
 function getSchemaForScanType(scanType) {
   return scanType === 'SAL' || scanType === 'EFZ_SAL' ? SAL_SCHEMA : BULLETIN_SCHEMA;
+}
+
+const isValidGrade = (grade) => typeof grade === 'number' && grade >= 1 && grade <= 6;
+
+/** True if the date (YYYY-MM-DD or DD.MM.YYYY) is after today in Switzerland. */
+function isFutureDate(date) {
+  const swiss = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(date || '');
+  const iso = swiss
+    ? `${swiss[3]}-${swiss[2].padStart(2, '0')}-${swiss[1].padStart(2, '0')}`
+    : String(date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  return iso > new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+}
+
+/**
+ * Safety net against invented grades: out-of-range values and grades of
+ * assessments that have not taken place yet are never returned as grades.
+ */
+function removeImpossibleGrades(text) {
+  let result;
+  try {
+    result = JSON.parse(text);
+  } catch {
+    return text; // The frontend reports unreadable results
+  }
+  if (Array.isArray(result?.controls)) {
+    result.controls = result.controls.map(control => (
+      isValidGrade(control.grade) && !isFutureDate(control.date) ? control : { ...control, grade: null }
+    ));
+  }
+  if (Array.isArray(result?.semesters)) {
+    result.semesters = result.semesters.map(semester => ({
+      ...semester,
+      grades: Object.fromEntries(Object.entries(semester.grades || {}).filter(([, grade]) => isValidGrade(grade)))
+    }));
+  }
+  return JSON.stringify(result);
 }
 
 function parseDataUri(dataUri) {
@@ -369,7 +410,7 @@ async function analyzeDocument(base64Data, mediaType, scanType, { accountId, api
 
   console.log("[IA] Workers AI response received successfully");
   // Response shape expected by src/services/apiService.js
-  return { content: [{ type: "text", text }] };
+  return { content: [{ type: "text", text: removeImpossibleGrades(text) }] };
 }
 
 // ============================================================================

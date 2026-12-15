@@ -3,6 +3,7 @@
  */
 
 import { formatSwissDate } from '../utils';
+import { createDuplicateChecker } from '../utils/controls';
 import { pdfToJpegBase64 } from '../utils/pdf';
 import { supabase } from './supabaseClient';
 
@@ -480,13 +481,16 @@ export const analyzeBulletin = async (file, scanType = 'BULLETIN') => {
  * @param {Object} result - Résultat de l'API
  * @param {Object} currentSubjects - Matières actuelles
  * @param {Set} validSubjects - Set des matières valides
- * @returns {Object} {updatedSubjects, addedControls, conflicts} - conflicts : contrôles ignorés
- *   car un contrôle de même date et même nom existe avec une autre note
+ * @returns {Object} {updatedSubjects, addedControls, conflicts, duplicateCount, ungradedCount}
+ *   conflicts : contrôles ignorés car déjà enregistrés avec une autre note
  */
 export const processSALScan = (result, currentSubjects, validSubjects) => {
   const newSubjects = { ...currentSubjects };
   const addedControls = [];
   const conflicts = [];
+  const checkers = {};
+  let duplicateCount = 0;
+  let ungradedCount = 0;
 
   const normalizeNumber = (value) => {
     if (value === null || value === undefined || value === '') return null;
@@ -496,7 +500,7 @@ export const processSALScan = (result, currentSubjects, validSubjects) => {
   };
 
   if (!result.controls) {
-    return { updatedSubjects: newSubjects, addedControls, conflicts };
+    return { updatedSubjects: newSubjects, addedControls, conflicts, duplicateCount, ungradedCount };
   }
 
   result.controls.forEach((control) => {
@@ -507,29 +511,23 @@ export const processSALScan = (result, currentSubjects, validSubjects) => {
     const normalizedGrade = normalizeNumber(control.grade);
     if (normalizedGrade === null || normalizedGrade === 0) {
       console.log(`⏭️  Skipping ${control.subject} - no grade provided`);
-      return; // Skip controls without a grade
+      ungradedCount += 1;
+      return; // Announced control, not graded yet
     }
 
     const normalizedDate = control.date ? formatSwissDate(control.date) : '';
     const normalizedWeight = Math.max(0.01, normalizeNumber(control.weight) || 1);
     const controlId = `${canon}-${normalizedDate}-${normalizedGrade}`;
-    
-    // Check if this assessment already exists
-    const existingGrades = newSubjects[canon] || [];
-    const alreadyExists = existingGrades.some(g => 
-      g.controlId === controlId || 
-      (formatSwissDate(g.date) === normalizedDate && Math.abs(g.grade - normalizedGrade) < 0.01)
-    );
-    
-    // The database allows only one control per subject, date and name
     const name = (control.name || '').trim();
-    const hasConflict = !alreadyExists && normalizedDate && name && existingGrades.some(g =>
-      formatSwissDate(g.date) === normalizedDate && (g.name || '').trim() === name
-    );
 
-    if (hasConflict) {
+    checkers[canon] ??= createDuplicateChecker(currentSubjects[canon]);
+    const status = checkers[canon]({ date: normalizedDate, name, grade: normalizedGrade });
+
+    if (status === 'duplicate') {
+      duplicateCount += 1;
+    } else if (status === 'conflict') {
       conflicts.push({ subject: canon, grade: normalizedGrade, date: normalizedDate, name });
-    } else if (!alreadyExists) {
+    } else {
       if (!newSubjects[canon]) newSubjects[canon] = [];
       const id = Date.now() + Math.random();
       newSubjects[canon] = [...newSubjects[canon], {
@@ -552,7 +550,7 @@ export const processSALScan = (result, currentSubjects, validSubjects) => {
     }
   });
 
-  return { updatedSubjects: newSubjects, addedControls, conflicts };
+  return { updatedSubjects: newSubjects, addedControls, conflicts, duplicateCount, ungradedCount };
 };
 
 /**

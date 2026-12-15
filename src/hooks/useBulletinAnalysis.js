@@ -50,7 +50,7 @@ export const useBulletinAnalysis = (
 
       // SAL processing
       if (scanType === 'SAL' && result.controls) {
-        const { updatedSubjects, addedControls, conflicts } = processSALScan(
+        const { updatedSubjects, addedControls, conflicts, duplicateCount, ungradedCount } = processSALScan(
           result,
           subjects,
           validSubjects
@@ -90,12 +90,16 @@ export const useBulletinAnalysis = (
           }
         }
 
+        const skippedNote = [
+          duplicateCount > 0 ? ` ${duplicateCount} already saved, ignored.` : '',
+          ungradedCount > 0 ? ` ${ungradedCount} without a grade yet, ignored.` : ''
+        ].join('');
         const conflictNote = conflicts.length > 0
-          ? ` ${conflicts.length} skipped because an assessment with the same date and name already has another grade: ${conflicts.map(c => `${c.subject} – ${c.name} (${c.grade})`).join('; ')}`
+          ? ` ${conflicts.length} skipped because the same assessment is already saved with another grade: ${conflicts.map(c => `${c.subject} – ${c.name} (${c.grade})`).join('; ')}`
           : '';
         const message = (saveErrors.length > 0
           ? `${addedControls.length} assessment(s) added locally, but ${saveErrors.length} failed to save: ${saveErrors.join('; ')}`
-          : `${addedControls.length} assessment(s) added and saved`) + conflictNote;
+          : `${addedControls.length} assessment(s) added and saved`) + '.' + skippedNote + conflictNote;
 
         setAnalysisResult({
           semester: 'current',

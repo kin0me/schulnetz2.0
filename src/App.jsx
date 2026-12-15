@@ -17,6 +17,7 @@ import { useDatabase } from './hooks/useDatabase';
 import SemesterPrompt from './components/SemesterPrompt';
 import { storage, formatSwissDate } from './utils';
 import { analyzeBulletin } from './services/apiService';
+import { createDuplicateChecker } from './utils/controls';
 
 const DATENSCHUTZ_HASH = '#/datenschutz';
 
@@ -1101,13 +1102,20 @@ export default function BMGradeCalculator() {
       const controls = Array.isArray(result?.controls) ? result.controls : [];
       let addedModules = 0;
       let ignoredUek = 0;
+      let duplicates = 0;
+      let ungraded = 0;
+      const conflicts = [];
+      const checkers = {};
       const addedItems = [];
 
       for (const control of controls) {
         const rawSubject = String(control.subject || '').trim();
         if (!rawSubject) continue;
         const normalizedGrade = normalizeNumber(control.grade);
-        if (normalizedGrade === null) continue;
+        if (normalizedGrade === null) {
+          ungraded += 1; // Announced control, not graded yet
+          continue;
+        }
 
         if (/^ueK|^üK|\bueK\b|\büK\b/i.test(rawSubject)) {
           ignoredUek += 1;
@@ -1116,6 +1124,18 @@ export default function BMGradeCalculator() {
 
         const moduleCode = normalizeModuleCode(rawSubject);
         const moduleName = extractModuleName(rawSubject, control.moduleName || control.module_name || control.module);
+        const controlName = control.name || 'SAL';
+        checkers[moduleCode] ??= createDuplicateChecker(moduleGrades[moduleCode]);
+        const status = checkers[moduleCode]({ date: control.date, name: controlName, grade: normalizedGrade });
+        if (status === 'duplicate') {
+          duplicates += 1;
+          continue;
+        }
+        if (status === 'conflict') {
+          conflicts.push(`${moduleCode} – ${controlName} (${normalizedGrade})`);
+          continue;
+        }
+
         const extractedWeight = control.weight ?? control.gewichtung ?? control.weighting ?? control.importance ?? 1;
         const wasAdded = await addOrMergeModuleGrade(
           moduleCode,
@@ -1123,7 +1143,7 @@ export default function BMGradeCalculator() {
           normalizedGrade,
           extractedWeight,
           control.date,
-          control.name || 'SAL',
+          controlName,
           'import'
         );
         if (wasAdded) {
@@ -1133,7 +1153,7 @@ export default function BMGradeCalculator() {
       }
 
       setEfzAnalysisResult({
-        message: `${addedModules} Modulnote(n) hinzugefügt${ignoredUek ? `, ${ignoredUek} üK-Eintrag/Einträge ignoriert` : ''}.`,
+        message: `${addedModules} Modulnote(n) hinzugefügt${ignoredUek ? `, ${ignoredUek} üK-Eintrag/Einträge ignoriert` : ''}${duplicates ? `, ${duplicates} bereits vorhanden` : ''}${ungraded ? `, ${ungraded} noch ohne Note` : ''}.${conflicts.length ? ` Übersprungen, da bereits mit anderer Note gespeichert: ${conflicts.join('; ')}` : ''}`,
         details: addedItems
       });
     } catch (error) {
